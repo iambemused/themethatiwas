@@ -1,9 +1,9 @@
-// All the Me That I Was: 2026 - v 00.06-a
+// All the Me That I Was: 2026 - v 00.06-b
 // The journal: cover, two rails, six pages, the reading. Entries are saved in this browser only.
 import { play, soundOn, setSound } from './sound.js';
 import { SAMPLE_YEAR } from './sample.js';
 
-const VERSION = 'v 00.06-a';
+const VERSION = 'v 00.06-b';
 const CONSENT_KEY = 'themethatiwas-notice';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
@@ -270,7 +270,7 @@ function textField(labelText, value, placeholder, onInput, multiline) {
 const TOPICS = {
   mind: ['Reading', 'Reflection', 'Faith or spirit', 'Ideas', 'Learning'],
   body: ['Health', 'Fitness', 'Sleep', 'Food', 'Energy'],
-  kin: ['Partner', 'Children', 'Parents', 'Friends', 'Community'],
+  kin: ['Family', 'Partner', 'Children', 'Parents', 'Friends', 'Community'],
   hearth: ['Home', 'Garden', 'Place', 'Household', 'Rest'],
   craft: ['Work', 'Projects', 'Skills', 'Interests', 'Recognition'],
 };
@@ -280,7 +280,9 @@ function promptDrawer(area, box) {
   const insert = (starter) => {
     play('tap');
     const room = MAX_YEAR_CHARS - box.value.length;
-    const text = (box.value && !box.value.endsWith('\n') ? '\n' : '') + starter;
+    // a month and a topic can share a line: "In May, Family: ..."
+    const joins = /(, |: )$/.test(box.value);
+    const text = (box.value && !joins && !box.value.endsWith('\n') ? '\n' : '') + starter;
     if (text.length > room) { play('refuse'); return; }
     box.value += text;
     box.dispatchEvent(new Event('input', { bubbles: true }));
