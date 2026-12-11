@@ -1,4 +1,4 @@
-/* All the Me That I Was: 2026 - v 00.08-a */
+/* All the Me That I Was: 2026 - v 00.09-a */
 :root {
   --leather: #231712;
   --leather-deep: #150d0a;
@@ -325,6 +325,18 @@ textarea:focus, input[type="text"]:focus, select:focus { outline: 3px solid var(
 .privacy::backdrop { background: rgba(12,7,5,.7); }
 .privacy h2 { font-family: var(--plate); font-size: 1.15rem; margin-bottom: .6rem; }
 .privacy p { margin-bottom: .8rem; }
+
+/* ---------- ASK ME ---------- */
+.ask { display: flex; gap: .75rem; align-items: flex-start; margin-top: 1.1rem; }
+.ask-portrait { width: 52px; height: 52px; flex: none; border-radius: 50%; object-fit: cover; border: 2px solid var(--brass); box-shadow: 0 0 0 2px #1a100b; }
+.ask-body { flex: 1; min-width: 0; }
+.ask-bubble { display: none; position: relative; margin-bottom: .5rem; padding: .6rem .85rem; border-radius: 4px 12px 12px 12px;
+  background: rgba(255,252,240,.85); border: 1.5px solid var(--brass); font-size: 1.05rem; font-style: italic; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+.ask-bubble.has { display: block; animation: arrive .5s ease-out; }
+.ask-bubble.thinking { color: var(--ink-soft); font-size: .95rem; border-style: dashed; }
+.ask-bubble.notice { font-style: normal; font-size: .9rem; }
+.ask-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.dream-form { margin-top: 1rem; }
 
 /* ---------- SHARE ---------- */
 .share-page > * { position: relative; z-index: 1; }

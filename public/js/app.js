@@ -1,9 +1,9 @@
-// All the Me That I Was: 2026 - v 00.08-a
+// All the Me That I Was: 2026 - v 00.09-a
 // The journal: cover, two rails, six pages, the reading. Entries are saved in this browser only.
 import { play, soundOn, setSound } from './sound.js';
 import { SAMPLE_YEAR } from './sample.js';
 
-const VERSION = 'v 00.08-a';
+const VERSION = 'v 00.09-a';
 const CONSENT_KEY = 'themethatiwas-notice';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
@@ -308,6 +308,55 @@ function refreshTicksSoon() {
   }, 600);
 }
 
+// ---------- ask me: the reader puts one question to you about the page in front of you ----------
+const askedHere = {}; // questions asked on each page, kept for this visit only
+function askBox(areaId, stopId) {
+  const key = `${data.sample ? 'sample' : 'own'}/${areaId}/${stopId}`;
+  const who = data.reader || 'timekeeper';
+  const name = READERS[who].replace(/^the/, 'The');
+  const bubble = el('p', { class: 'ask-bubble', role: 'status' });
+  const btn = el('button', { type: 'button', class: 'brass-btn small ask-btn' });
+  const extra = el('span', {});
+  const label = () => { btn.textContent = askedHere[key]?.length ? 'Ask me another' : `Ask me, ${name.replace('The ', '')}`; };
+  const say = (text, cls) => { bubble.textContent = text; bubble.className = 'ask-bubble has ' + (cls || ''); };
+  if (askedHere[key]?.length) say(askedHere[key].at(-1));
+  label();
+  const run = async () => {
+    extra.replaceChildren();
+    btn.disabled = true;
+    say(`${name} considers the page...`, 'thinking');
+    try {
+      const res = await fetch('/api/ask', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ reader: who, area: areaId, stop: stopId,
+          areas: areaId === 'dreams' ? data.areas : { [areaId]: data.areas[areaId] },
+          dreams: areaId === 'dreams' ? data.dreams : [], asked: askedHere[key] || [] }),
+      });
+      const body = res.status === 429 ? { ok: false, error: 'Your reader needs a minute to think. Try again shortly.' } : await res.json();
+      if (!body.ok) throw new Error(body.error || 'Your reader is lost for words.');
+      (askedHere[key] = askedHere[key] || []).push(body.question);
+      say(body.question);
+      play('clunk');
+      const box = bubble.closest('section')?.querySelector('textarea, input[type="text"]');
+      box?.focus({ preventScroll: true });
+    } catch (err) {
+      play('refuse');
+      say(err instanceof TypeError || err instanceof SyntaxError ? 'Your reader could not be reached. Check your connection and ask again.' : err.message, 'thinking');
+    }
+    btn.disabled = false;
+    label();
+  };
+  btn.addEventListener('click', () => {
+    play('tap');
+    if (hasConsent() || data.sample) return run();
+    say(NOTICE, 'notice');
+    extra.replaceChildren(el('button', { type: 'button', class: 'brass-btn small', onclick: () => { try { localStorage.setItem(CONSENT_KEY, 'yes'); } catch (e) { /* ignore */ } run(); } }, 'I understand. Ask me'));
+  });
+  return el('div', { class: 'ask' },
+    el('img', { class: 'ask-portrait', src: `assets/portrait-${who}.webp`, alt: '', width: 52, height: 52 }),
+    el('div', { class: 'ask-body' }, bubble, el('div', { class: 'ask-actions' }, btn, extra)));
+}
+
 function lifePanel(area) {
   const d = areaData(area.id);
   const stop = LIFE_STOPS[current.stop];
@@ -331,6 +380,9 @@ function lifePanel(area) {
       dial('Set the dial for December', d.dec.dial, (n) => { d.dec.dial = n; save(); }),
       textField('One line on where things stand', d.dec.line, 'For instance: steadier, with one thing finished.', (v) => { d.dec.line = v; }));
   }
+  const ask = askBox(area.id, stop.id);
+  const drawerEl = wrap.querySelector('.prompts');
+  if (drawerEl) wrap.insertBefore(ask, drawerEl); else wrap.append(ask);
   return wrap;
 }
 
@@ -352,6 +404,8 @@ function dreamsPanel() {
   } else {
     wrap.append(el('p', { class: 'empty-note', text: 'No dreams set down for this horizon yet.' }));
   }
+
+  wrap.append(askBox('dreams', stop.id));
 
   if (data.dreams.length >= MAX_DREAMS) {
     wrap.append(el('p', { class: 'empty-note', text: `The journal holds ${MAX_DREAMS} dreams. Remove one to add another.` }));
