@@ -1,9 +1,9 @@
-// All the Me That I Was: 2026 - v 00.11-g
+// All the Me That I Was: 2026 - v 00.11-h
 // The journal: cover, two rails, six pages, the reading. Entries are saved in this browser only.
 import { play, soundOn, setSound } from './sound.js';
 import { SAMPLE_YEAR } from './sample.js';
 
-const VERSION = 'v 00.11-g';
+const VERSION = 'v 00.11-h';
 const CONSENT_KEY = 'themethatiwas-notice';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
@@ -340,17 +340,36 @@ function spoutLeaves(line, sulk) {
   if (sulk) { try { localStorage.setItem(SPOUT_KEY, 'drawer'); } catch (e) { /* ignore */ } }
   spoutTimer = setTimeout(() => { spout.classList.remove('in'); setTimeout(() => { spout.hidden = true; }, 500); }, 2600);
 }
-function spoutOffers(onYes, line) {
-  if (spoutSulking() || !views.journal || views.journal.hidden) return;
+function spoutBanished() { try { return localStorage.getItem(SPOUT_KEY) === 'banished'; } catch (e) { return false; } }
+function spoutOffers(onYes, line, opts = {}) {
+  if (spoutBanished() || !views.cover.hidden) return;   // the Drawer setting is the only thing he truly obeys
+  if (spoutSulking() && !opts.uninvited) return;
   spout.hidden = false;
   requestAnimationFrame(() => spout.classList.add('in'));
   play('squeak');
   $('spout-says').textContent = line || 'It looks like you’re writing a year in review. Would you like some help with that?';
   $('spout-actions').replaceChildren(
-    el('button', { type: 'button', class: 'brass-btn small', onclick: () => { play('tap'); spoutLeaves(`Splendid! I’ll fetch ${READERS[data.reader || 'timekeeper']}. They do the clever part.`, false); onYes(); } }, 'Go on, then'),
-    el('button', { type: 'button', class: 'link-btn', onclick: () => { play('tap'); spoutLeaves('Suit yourself. I’ll be in the Drawer if you need me. You won’t.', true); } }, 'No thanks'));
+    el('button', { type: 'button', class: 'brass-btn small', onclick: () => { play('tap'); spoutLeaves(opts.yesLine || `Splendid! I’ll fetch ${READERS[data.reader || 'timekeeper']}. They do the clever part.`, false); onYes(); } }, opts.yes || 'Go on, then'),
+    el('button', { type: 'button', class: 'link-btn', onclick: () => { play('tap'); spoutLeaves(opts.noLine || 'Suit yourself. I’ll be in the Drawer if you need me. You won’t.', true); } }, opts.no || 'No thanks'));
   clearTimeout(spoutTimer);
-  spoutTimer = setTimeout(() => spoutLeaves('I’ll just… be over here, then.', false), 10000);
+  spoutTimer = setTimeout(() => spoutLeaves('I’ll just… be over here, then.', false), opts.linger || 10000);
+}
+// The annoying-helper joke, told once: in the sample year he comes back after the reading, even if he was
+// sent away, to point out that this year is invented and offer to start the visitor's own.
+let spoutReturned = false;
+function spoutReturns() {
+  if (spoutReturned || !data.sample) return;
+  setTimeout(() => {
+    if (spoutReturned || !data.sample || views.reading.hidden) return;
+    spoutReturned = true;
+    const toldNo = spoutSulking();
+    spoutOffers(() => show('cover'),
+      toldNo ? 'I know, I know. You said no. But this year belongs to somebody I made up. Shall I show you how to start one that’s yours?'
+             : 'A word from your oil can: this year is invented, for show. Shall I show you how to start one that’s yours?',
+      { uninvited: true, yes: 'Show me', no: toldNo ? 'I told you to go away, Spouty!' : 'No thanks, Spouty', linger: 14000,
+        yesLine: 'Splendid! Pick a reader on the cover and the journal is all yours.',
+        noLine: toldNo ? 'Going! Going. You only had to say so twice.' : 'Suit yourself. I’ll be in the Drawer if you need me. You won’t.' });
+  }, 9000);
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !spout.hidden) spoutLeaves('Suit yourself. I’ll be in the Drawer if you need me. You won’t.', true); });
 
@@ -590,6 +609,7 @@ async function requestReading(live) {
 
 function renderReading(r, fresh) {
   if (fresh) play('arrive');
+  spoutReturns();
   const out = $('reading-text');
   const kids = [];
   if (r.title) kids.push(el('p', { class: 'year-title' }, el('span', { text: r.title })));
@@ -756,7 +776,9 @@ $('page').addEventListener('click', (e) => { if (e.target.closest('.chips label'
 const drawer = $('drawer');
 function paintDrawer() {
   $('drawer-sample').hidden = !data.sample;
-  $('drawer-spout').hidden = !spoutSulking();
+  $('drawer-spout').textContent = spoutBanished() ? 'Spout, the over-helpful oil can, is banished. He is taking it badly.' : spoutSulking() ? 'Spout is sulking in here. He may still pop out once more. He can’t help himself.' : 'Spout, the over-helpful oil can, may pop up to offer help. He means well.';
+  $('spout-toggle').setAttribute('aria-pressed', String(!spoutBanished()));
+  $('spout-toggle').textContent = spoutBanished() ? 'Spout may interrupt: Off' : 'Spout may interrupt: On';
   drawer.querySelectorAll('[data-pick-reader]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pickReader === data.reader)));
 }
 document.querySelectorAll('.open-drawer').forEach((b) => b.addEventListener('click', () => {
@@ -839,10 +861,12 @@ $('erase-all').addEventListener('click', () => {
 });
 $('drawer-leave-sample').addEventListener('click', () => { drawer.close(); show('cover'); });
 $('drawer-version').textContent = VERSION;
-$('free-spout').addEventListener('click', () => {
-  try { localStorage.removeItem(SPOUT_KEY); } catch (e) { /* ignore */ }
-  nudged = false; play('squeak'); paintDrawer();
-  $('drawer-note').textContent = 'Spout is out. He will offer to help the next time a page sits blank. You were warned.';
+$('spout-toggle').addEventListener('click', () => {
+  const banish = !spoutBanished();
+  try { if (banish) localStorage.setItem(SPOUT_KEY, 'banished'); else localStorage.removeItem(SPOUT_KEY); } catch (e) { /* ignore */ }
+  if (banish) { clearTimeout(spoutTimer); spout.classList.remove('in'); spout.hidden = true; play('refuse'); }
+  else { nudged = false; spoutReturned = false; play('squeak'); }
+  paintDrawer();
 });
 
 function celestialWeb(opts = {}) {
