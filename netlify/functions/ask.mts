@@ -99,7 +99,7 @@ export default async (req: Request, context: Context) => {
     const ask = (model: string) =>
       anthropic.messages.create({
         model,
-        max_tokens: 120,
+        max_tokens: 900, // room for the model's own working before the one-line answer
         system: `${VOICES[reader]}\n\n${RULES}`,
         messages: [{ role: "user", content: describe(input, areaId, stop) }],
       });
@@ -110,7 +110,7 @@ export default async (req: Request, context: Context) => {
     question = question.replace(/^["'“‘]+|["'”’]+$/g, "");
     const end = question.indexOf("?");
     if (end > 0) question = question.slice(0, end + 1);
-    if (!question || question.length > 320) throw new Error("no usable question");
+    if (!question || question.length > 320) throw new Error(`no usable question (stop: ${message.stop_reason}; blocks: ${message.content.map((b) => b.type).join(",")}; length: ${question.length})`);
     // timing only; nothing the person wrote is logged
     console.log(`ask ok: ${reader}, ${message.model}, ${Date.now() - began} ms`);
     return Response.json({ ok: true, reader, question }, { headers: { "cache-control": "no-store" } });
