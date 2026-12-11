@@ -1,9 +1,9 @@
-// All the Me That I Was: 2026 - v 00.11-e
+// All the Me That I Was: 2026 - v 00.11-f
 // The journal: cover, two rails, six pages, the reading. Entries are saved in this browser only.
 import { play, soundOn, setSound } from './sound.js';
 import { SAMPLE_YEAR } from './sample.js';
 
-const VERSION = 'v 00.11-e';
+const VERSION = 'v 00.11-f';
 const CONSENT_KEY = 'themethatiwas-notice';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
@@ -107,7 +107,12 @@ const $ = (id) => document.getElementById(id);
 
 // ---------- views ----------
 const views = { cover: $('cover'), journal: $('journal'), reading: $('reading'), share: $('share') };
-function show(name) {
+// Each screen is a step in the browser's history, so the phone's back button walks back through
+// the journal (reading, then journal, then cover) instead of leaving the app.
+let shown = null;
+function show(name, fromHistory) {
+  if (!fromHistory && shown && shown !== name) { try { history.pushState({ view: name }, ''); } catch (e) { /* ignore */ } }
+  shown = name;
   for (const [k, v] of Object.entries(views)) v.hidden = k !== name;
   window.scrollTo(0, 0);
   if (name === 'journal') requestAnimationFrame(() => moveSprites(false));
@@ -754,7 +759,21 @@ function paintDrawer() {
   $('drawer-spout').hidden = !spoutSulking();
   drawer.querySelectorAll('[data-pick-reader]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pickReader === data.reader)));
 }
-document.querySelectorAll('.open-drawer').forEach((b) => b.addEventListener('click', () => { play('clunk'); paintDrawer(); drawer.showModal(); }));
+document.querySelectorAll('.open-drawer').forEach((b) => b.addEventListener('click', () => {
+  play('clunk'); paintDrawer(); drawer.showModal();
+  try { history.pushState({ view: shown, drawer: true }, ''); } catch (e) { /* ignore */ }
+}));
+// closing the Drawer by its button also steps back, so history and screen stay in step
+drawer.addEventListener('close', () => { if (history.state?.drawer) history.back(); });
+window.addEventListener('popstate', (e) => {
+  if (drawer.open) { drawer.close(); return; }
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  let view = e.state?.view || 'cover';
+  // after a refresh the later screens have nothing in them yet, so fall back to the cover
+  if (!views[view] || (view !== 'cover' && !data.reader) || ((view === 'reading' || view === 'share') && !$('reading-text').childElementCount)) view = 'cover';
+  if (view === 'share' && !$('share-card').childElementCount) view = 'reading';
+  show(view, true);
+});
 drawer.addEventListener('click', (e) => { if (e.target === drawer) drawer.close(); });
 drawer.querySelectorAll('[data-pick-reader]').forEach((b) => b.addEventListener('click', () => {
   play('tick', 3);
@@ -884,4 +903,5 @@ function celestialWeb(opts = {}) {
 
 // ---------- start ----------
 console.info('All the Me That I Was: 2026', VERSION);
+try { history.replaceState({ view: 'cover' }, ''); } catch (e) { /* ignore */ }
 show('cover');

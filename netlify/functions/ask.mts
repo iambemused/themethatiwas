@@ -1,4 +1,4 @@
-// All the Me That I Was: 2026 - v 00.11-d
+// All the Me That I Was: 2026 - v 00.11-f
 // "Ask me": the chosen reader looks at one page of the journal and asks one pointed question,
 // to help the person past a blank page. One short model call through Netlify AI Gateway.
 // Nothing is stored and request bodies are never logged.
