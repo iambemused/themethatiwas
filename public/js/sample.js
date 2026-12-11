@@ -1,4 +1,4 @@
-// All the Me That I Was: 2026 - v 00.07-a
+// All the Me That I Was: 2026 - v 00.08-a
 // An invented year for an invented person: a piano tuner who became a restorer.
 // Any likeness to a real person is accidental. Used to demonstrate the journal.
 export const SAMPLE_YEAR = {

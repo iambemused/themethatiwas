@@ -1,9 +1,9 @@
-// All the Me That I Was: 2026 - v 00.07-a
+// All the Me That I Was: 2026 - v 00.08-a
 // The journal: cover, two rails, six pages, the reading. Entries are saved in this browser only.
 import { play, soundOn, setSound } from './sound.js';
 import { SAMPLE_YEAR } from './sample.js';
 
-const VERSION = 'v 00.07-a';
+const VERSION = 'v 00.08-a';
 const CONSENT_KEY = 'themethatiwas-notice';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
@@ -102,7 +102,7 @@ function el(tag, attrs = {}, ...kids) {
 const $ = (id) => document.getElementById(id);
 
 // ---------- views ----------
-const views = { cover: $('cover'), journal: $('journal'), reading: $('reading') };
+const views = { cover: $('cover'), journal: $('journal'), reading: $('reading'), share: $('share') };
 function show(name) {
   for (const [k, v] of Object.entries(views)) v.hidden = k !== name;
   window.scrollTo(0, 0);
@@ -390,7 +390,14 @@ const NOTICE = 'Your entries are kept in this browser only. When you ask for a r
 $('turn-key').addEventListener('click', () => { play('key'); openReading(); });
 $('back-to-journal').addEventListener('click', () => { play('tap'); show('journal'); });
 
-function signature() { return JSON.stringify([data.areas, data.dreams]); }
+function sigOf(book) {
+  // blank pages do not count, so merely visiting a page never changes the signature
+  const areas = {};
+  for (const a of LIFE_AREAS) { const d = book.areas[a.id]; if (d && (d.jan.dial || d.jan.line || d.year.text || d.dec.dial || d.dec.line)) areas[a.id] = d; }
+  return JSON.stringify([areas, book.dreams]);
+}
+function signature() { return sigOf(data); }
+const SAMPLE_SIG = sigOf(SAMPLE_YEAR);
 function hasConsent() { try { return localStorage.getItem(CONSENT_KEY) === 'yes'; } catch (e) { return false; } }
 function otherReader() { return data.reader === 'timekeeper' ? 'cartographer' : 'timekeeper'; }
 function readerLabel() {
@@ -428,7 +435,7 @@ function openReading() {
   requestReading();
 }
 
-async function requestReading() {
+async function requestReading(live) {
   const out = $('reading-text');
   const reader = data.reader || 'timekeeper';
   const book = data;
@@ -445,14 +452,16 @@ async function requestReading() {
   const ticker = setInterval(() => { step = Math.min(step + 1, steps.length - 1); line.textContent = steps[step]; if (step < steps.length - 1) play('tick', 1 + (step % 5)); }, 2600);
   const done = () => { clearInterval(ticker); $('reading-page').classList.remove('loading'); };
   try {
-    const res = await fetch('/api/reading', {
+    // the untouched sample year is read once by the model and then kept, so it opens at once
+    const kept = book.sample && !live && sigOf(book) === SAMPLE_SIG;
+    const res = kept ? await fetch(`/api/reading?reader=${reader}`) : await fetch('/api/reading', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ reader, areas: book.areas, dreams: book.dreams }),
     });
     const body = res.status === 429 ? { ok: false, error: 'The engine needs a minute to cool. Try again shortly.' } : await res.json();
     if (!body.ok) throw new Error(body.error || 'The engine stalled.');
     book.readings = book.readings || {};
-    book.readings[reader] = { sig: JSON.stringify([book.areas, book.dreams]), reading: body.reading };
+    book.readings[reader] = { sig: sigOf(book), reading: body.reading };
     save();
     done();
     if (data === book && data.reader === reader && !views.reading.hidden) renderReading(body.reading, true);
@@ -462,7 +471,7 @@ async function requestReading() {
     const message = err instanceof TypeError || err instanceof SyntaxError ? 'The engine could not be reached. Check your connection and turn the key again.' : err.message;
     out.replaceChildren(
       el('p', { class: 'pending', role: 'alert', text: message }),
-      el('div', { class: 'reading-actions' }, el('button', { type: 'button', class: 'brass-btn', onclick: () => { play('key'); requestReading(); } }, 'Turn the key again')));
+      el('div', { class: 'reading-actions' }, el('button', { type: 'button', class: 'brass-btn', onclick: () => { play('key'); requestReading(live); } }, 'Turn the key again')));
   }
 }
 
@@ -500,13 +509,102 @@ function renderReading(r, fresh) {
   kids.push(
     el('div', { class: 'reading-actions' },
       el('button', { type: 'button', class: 'brass-btn', onclick: () => { play('clunk'); data.reader = other; save(); openReading(); } }, `Hear it from ${READERS[other]}`),
-      el('button', { type: 'button', class: 'brass-btn quiet', onclick: () => { play('key'); delete data.readings[data.reader]; requestReading(); } }, 'Read it again')),
+      el('button', { type: 'button', class: 'brass-btn', onclick: () => { play('clunk'); openShare(); } }, 'Share my year'),
+      el('button', { type: 'button', class: 'brass-btn quiet', onclick: () => { play('key'); delete data.readings[data.reader]; requestReading(true); } }, data.sample ? 'Read it again, live' : 'Read it again')),
     el('p', { class: 'reading-foot', text: 'A reflection on what you wrote, composed by an AI model. Not medical, financial or psychological advice.' }));
   out.replaceChildren(...kids);
   if (fresh) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     out.classList.remove('fresh'); void out.offsetWidth; out.classList.add('fresh');
   }
+}
+
+// ---------- the share card: how my year panned out ----------
+let sharePicks = null;
+$('back-to-reading').addEventListener('click', () => { play('tap'); show('reading'); });
+
+function openShare() {
+  const saved = data.readings?.[data.reader];
+  if (!saved) return;
+  const r = saved.reading;
+  // health stays off the card unless the person ticks it
+  sharePicks = { headline: true, carry: Boolean(r.carry), whole: false, areas: {}, dreams: {} };
+  for (const a of r.areas) sharePicks.areas[a.id] = a.id !== 'body';
+  for (const d of r.dreams) sharePicks.dreams[d.number] = data.dreams[d.number - 1]?.area !== 'body';
+  const box = (label, get, set, note) => el('label', { class: 'pick-row' },
+    el('input', { type: 'checkbox', checked: get(), onchange: (e) => { set(e.target.checked); play('tick', e.target.checked ? 4 : 2); paintCard(r); } }),
+    el('span', {}, label, note ? el('small', { text: note }) : null));
+  $('share-picker').replaceChildren(...[
+    el('h2', { text: 'Choose what to show' }),
+    el('p', { class: 'prompt', text: 'Only what you tick goes on the card. Body & Vitality starts unticked.' }),
+    box('The headline', () => sharePicks.headline, (v) => { sharePicks.headline = v; }, 'It speaks of the whole year, so read it before you share it.'),
+    el('h3', { text: 'Life areas' }),
+    r.areas.map((a) => box(AREAS.find((x) => x.id === a.id)?.name || a.id, () => sharePicks.areas[a.id], (v) => { sharePicks.areas[a.id] = v; })),
+    r.dreams.length ? el('h3', { text: 'Dreams' }) : null,
+    r.dreams.map((d) => box(data.dreams[d.number - 1]?.text || `Dream ${d.number}`, () => sharePicks.dreams[d.number], (v) => { sharePicks.dreams[d.number] = v; })),
+    el('h3', { text: 'And' }),
+    (r.fed || r.starved || r.unspoken) ? box('Across the whole', () => sharePicks.whole, (v) => { sharePicks.whole = v; }, 'What fed what, what was starved, what went unspoken. It may mention any area.') : null,
+    r.carry ? box('The question to carry forward', () => sharePicks.carry, (v) => { sharePicks.carry = v; }) : null].flat().filter(Boolean));
+  paintCard(r);
+  show('share');
+}
+
+function cardParts(r) {
+  const areas = r.areas.filter((a) => sharePicks.areas[a.id]);
+  const dreams = r.dreams.filter((d) => sharePicks.dreams[d.number]);
+  const notes = sharePicks.whole ? [['Fed', r.fed], ['Starved', r.starved], ['Unspoken', r.unspoken]].filter(([, t]) => t) : [];
+  return { areas, dreams, notes };
+}
+function paintCard(r) {
+  const { areas, dreams, notes } = cardParts(r);
+  const who = READERS[data.reader] || 'the Timekeeper';
+  const shown = LIFE_AREAS.filter((a) => sharePicks.areas[a.id] && ((data.areas[a.id]?.jan?.dial || 0) > 0 || (data.areas[a.id]?.dec?.dial || 0) > 0));
+  const kids = [
+    el('p', { class: 'card-kicker', text: 'All the Me That I Was' }),
+    el('h2', { class: 'card-title', text: `How my ${data.year} panned out` }),
+    el('p', { class: 'card-reader', text: `As read by ${who}` })];
+  if (sharePicks.headline) kids.push(el('p', { class: 'headline', text: r.headline }));
+  if (shown.length >= 3) kids.push(el('div', { class: 'web-wrap card-web' }, celestialWeb({ areas: shown, links: false })),
+    el('p', { class: 'web-legend' }, el('span', { class: 'swatch jan' }), ' January ', el('span', { class: 'swatch dec' }), ' December'));
+  if (areas.length) kids.push(el('ul', { class: 'findings' }, areas.map((a) => {
+    const [mark, word] = MOVES[a.movement] || MOVES.unclear;
+    return el('li', {}, el('span', { class: `badge move-${a.movement}` }, el('span', { 'aria-hidden': 'true', text: mark + ' ' }), word),
+      el('strong', { text: AREAS.find((x) => x.id === a.id)?.name || a.id }), el('span', { class: 'finding-text', text: a.reading }));
+  })));
+  if (dreams.length) kids.push(el('h3', { text: 'My dreams, beside the year' }), el('ul', { class: 'findings' }, dreams.map((d) => {
+    const [mark, word] = ALIGNS[d.alignment] || ALIGNS.untouched;
+    return el('li', {}, el('span', { class: `badge align-${d.alignment}` }, el('span', { 'aria-hidden': 'true', text: mark + ' ' }), word),
+      el('strong', { text: data.dreams[d.number - 1]?.text || `Dream ${d.number}` }), el('span', { class: 'finding-text', text: d.evidence }));
+  })));
+  if (notes.length) kids.push(el('dl', { class: 'notes' }, notes.flatMap(([k, t]) => [el('dt', { text: k }), el('dd', { text: t })])));
+  if (sharePicks.carry && r.carry) kids.push(el('p', { class: 'carry', text: r.carry }));
+  kids.push(el('p', { class: 'card-foot', text: 'A reading composed by an AI model from my own journal · themethatiwas.netlify.app' }));
+  $('share-card').replaceChildren(...kids);
+}
+function cardText(r) {
+  const { areas, dreams, notes } = cardParts(r);
+  const lines = [`How my ${data.year} panned out`, `As read by ${READERS[data.reader] || 'the Timekeeper'}`, ''];
+  if (sharePicks.headline) lines.push(r.headline, '');
+  for (const a of areas) lines.push(`${AREAS.find((x) => x.id === a.id)?.name || a.id} (${(MOVES[a.movement] || MOVES.unclear)[1].toLowerCase()}): ${a.reading}`);
+  if (dreams.length) lines.push('', 'My dreams, beside the year:');
+  for (const d of dreams) lines.push(`- ${data.dreams[d.number - 1]?.text || 'Dream ' + d.number} (${(ALIGNS[d.alignment] || ALIGNS.untouched)[1].toLowerCase()}): ${d.evidence}`);
+  if (notes.length) lines.push('', ...notes.map(([k, t]) => `${k}: ${t}`));
+  if (sharePicks.carry && r.carry) lines.push('', `To carry into next year: ${r.carry}`);
+  lines.push('', 'From All the Me That I Was: themethatiwas.netlify.app');
+  return lines.join('\n');
+}
+$('share-print').addEventListener('click', () => { play('key'); window.print(); });
+$('share-copy').addEventListener('click', async () => {
+  const text = cardText(data.readings[data.reader].reading);
+  try { await navigator.clipboard.writeText(text); play('arrive'); $('share-note').textContent = 'Copied. Paste it into a message or an email.'; }
+  catch (e) { play('refuse'); $('share-note').textContent = 'This browser would not copy it. Use Print or save as PDF.'; }
+});
+if (navigator.share) {
+  $('share-send').hidden = false;
+  $('share-send').addEventListener('click', async () => {
+    play('tap');
+    try { await navigator.share({ title: `How my ${data.year} panned out`, text: cardText(data.readings[data.reader].reading) }); } catch (e) { /* the person closed the sheet */ }
+  });
 }
 
 // ---------- the drawer: save, load, settings, about ----------
@@ -584,7 +682,9 @@ $('erase-all').addEventListener('click', () => {
 $('drawer-leave-sample').addEventListener('click', () => { drawer.close(); show('cover'); });
 $('drawer-version').textContent = VERSION;
 
-function celestialWeb() {
+function celestialWeb(opts = {}) {
+  const areas = opts.areas || LIFE_AREAS;
+  const live = opts.links !== false;
   const NS = 'http://www.w3.org/2000/svg';
   const s = (tag, attrs, text) => {
     const n = document.createElementNS(NS, tag);
@@ -593,14 +693,15 @@ function celestialWeb() {
     return n;
   };
   const size = 380, c = size / 2, step = 26;
-  const svg = s('svg', { viewBox: `0 14 ${size} 336`, role: 'img', 'aria-label': 'Celestial web comparing January and December across five life areas' });
-  const angle = (i) => (-90 + i * 72) * Math.PI / 180;
+  const svg = s('svg', { viewBox: `0 14 ${size} ${areas.length === 4 ? 352 : areas.length === 3 ? 290 : 336}`, role: 'img', 'aria-label': 'Celestial web comparing January and December across five life areas' });
+  const angle = (i) => (-90 + i * (360 / areas.length)) * Math.PI / 180;
   const pt = (i, v) => [c + Math.cos(angle(i)) * step * v, c + Math.sin(angle(i)) * step * v];
   for (let ring = 1; ring <= 5; ring++) {
-    svg.append(s('polygon', { points: LIFE_AREAS.map((_, i) => pt(i, ring).join(',')).join(' '), fill: 'none', stroke: '#7D5A38', 'stroke-width': ring === 5 ? 1.6 : 0.7, opacity: ring === 5 ? 0.9 : 0.5 }));
+    svg.append(s('polygon', { points: areas.map((_, i) => pt(i, ring).join(',')).join(' '), fill: 'none', stroke: '#7D5A38', 'stroke-width': ring === 5 ? 1.6 : 0.7, opacity: ring === 5 ? 0.9 : 0.5 }));
   }
   const openArea = (id) => { show('journal'); go(id, 0); };
   const linkTo = (id, label, ...kids) => {
+    if (!live) { const plain = s('g', {}); plain.append(...kids); return plain; }
     const g = s('g', { class: 'web-link', role: 'link', tabindex: 0, 'aria-label': `Open the ${label} page` });
     g.append(s('title', {}, `Open ${label}`), ...kids);
     g.addEventListener('click', () => openArea(id));
@@ -608,7 +709,7 @@ function celestialWeb() {
     return g;
   };
   const links = [];
-  LIFE_AREAS.forEach((a, i) => {
+  areas.forEach((a, i) => {
     const [x, y] = pt(i, 5);
     svg.append(s('line', { x1: c, y1: c, x2: x, y2: y, stroke: '#7D5A38', 'stroke-width': 0.8, opacity: 0.6 }));
     const [lx, ly] = pt(i, 6.2);
@@ -620,7 +721,7 @@ function celestialWeb() {
       s('text', { class: 'web-label', x: lx, y: ly, 'text-anchor': 'middle', 'dominant-baseline': 'middle', 'font-size': 13, fill: '#3B2318', 'font-family': 'Copperplate, Palatino Linotype, Georgia, serif' }, a.short)));
   });
   const shape = (key, stroke, fill) => {
-    const vals = LIFE_AREAS.map((a) => data.areas[a.id]?.[key]?.dial || 0);
+    const vals = areas.map((a) => data.areas[a.id]?.[key]?.dial || 0);
     if (vals.filter((v) => v > 0).length < 3) return;
     svg.append(s('polygon', { points: vals.map((v, i) => pt(i, v).join(',')).join(' '), fill, stroke, 'stroke-width': 2.4, 'stroke-linejoin': 'round' }));
     vals.forEach((v, i) => { if (v) { const [x, y] = pt(i, v); svg.append(s('circle', { cx: x, cy: y, r: 4, fill: stroke, stroke: '#231712', 'stroke-width': 1 })); } });
@@ -632,8 +733,8 @@ function celestialWeb() {
     s('circle', { class: 'web-stud', cx: c, cy: c, r: 13, fill: '#33544b', stroke: '#C59B48', 'stroke-width': 2.5 }),
     s('path', { d: 'M0,-10 L2.6,-2.6 L10,0 L2.6,2.6 L0,10 L-2.6,2.6 L-10,0 L-2.6,-2.6 Z', transform: `translate(${c} ${c})`, fill: '#F5A623', stroke: '#4f3a1c', 'stroke-width': 0.6 }));
   svg.append(...links, hub);
-  const any = LIFE_AREAS.filter((a) => (data.areas[a.id]?.jan?.dial || 0) > 0 || (data.areas[a.id]?.dec?.dial || 0) > 0).length;
-  if (any < 3) svg.append(s('text', { x: c, y: 342, 'text-anchor': 'middle', 'font-size': 12, fill: '#4a3f33', 'font-style': 'italic' }, 'Set the dials in three areas to draw the web.'));
+  const any = areas.filter((a) => (data.areas[a.id]?.jan?.dial || 0) > 0 || (data.areas[a.id]?.dec?.dial || 0) > 0).length;
+  if (any < 3 && live) svg.append(s('text', { x: c, y: 342, 'text-anchor': 'middle', 'font-size': 12, fill: '#4a3f33', 'font-style': 'italic' }, 'Set the dials in three areas to draw the web.'));
   return svg;
 }
 

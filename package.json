@@ -6,6 +6,7 @@
   "description": "All the Me That I Was: 2026. A year in review by the selves you lived as. Netlify Unwrapped entry.",
   "dependencies": {
     "@anthropic-ai/sdk": "latest",
+    "@netlify/blobs": "latest",
     "@netlify/functions": "latest"
   }
 }

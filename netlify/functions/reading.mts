@@ -1,9 +1,10 @@
-// All the Me That I Was: 2026 - v 00.07-a
+// All the Me That I Was: 2026 - v 00.08-a
 // The alignment reading. One model call through Netlify AI Gateway sets the year a
 // person lived beside the dreams they hold, and reports honestly how well they align.
 // Nothing is stored and request bodies are never logged.
 import type { Config, Context } from "@netlify/functions";
 import Anthropic from "@anthropic-ai/sdk";
+import { getStore } from "@netlify/blobs";
 import { SAMPLE_YEAR } from "../../public/js/sample.js";
 
 const MODEL = "claude-sonnet-5-5";
@@ -82,6 +83,14 @@ const TOOL = {
   },
 };
 
+// Changes whenever the sample, the voices, the rules or the model change, so a kept reading is never stale.
+const SAMPLE_VERSION = (() => {
+  const text = JSON.stringify([SAMPLE_YEAR.areas, SAMPLE_YEAR.dreams, VOICES, RULES, MODEL, TOOL]);
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
+  return "v" + h.toString(36);
+})();
+
 const clip = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
 const dial = (value: unknown) => (Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 5 ? (value as number) : 0);
 
@@ -127,6 +136,45 @@ function describe(year: ReturnType<typeof tidy>) {
   return lines.join("\n");
 }
 
+async function compose(year: ReturnType<typeof tidy>, reader: string) {
+  const anthropic = new Anthropic(); // credentials injected by Netlify AI Gateway
+  const ask = (model: string, forced: boolean) =>
+    anthropic.messages.create({
+      model,
+      max_tokens: 1600,
+      system: `${VOICES[reader]}\n\n${RULES}\n\nDeliver the reading by calling the deliver_reading tool exactly once. Write nothing outside the tool call.`,
+      tools: [TOOL],
+      // The main model does not accept a forced tool choice, so it is asked; the fallback model is forced.
+      tool_choice: forced ? { type: "tool", name: TOOL.name } : { type: "auto" },
+      messages: [{ role: "user", content: describe(year) }],
+    });
+  const began = Date.now();
+  let message = await ask(MODEL, false);
+  let block = message.content.find((b) => b.type === "tool_use");
+  if (!block) {
+    message = await ask(FALLBACK_MODEL, true);
+    block = message.content.find((b) => b.type === "tool_use");
+  }
+  if (!block || block.type !== "tool_use") throw new Error("no reading returned");
+  // timing only; nothing the person wrote is logged
+  console.log(`reading ok: ${reader}, ${message.model}, ${Date.now() - began} ms, ${message.usage?.input_tokens} in, ${message.usage?.output_tokens} out`);
+  const r: any = block.input;
+  return {
+    thin: Boolean(r.thin),
+    headline: clip(r.headline, 400),
+    areas: (Array.isArray(r.areas) ? r.areas : [])
+      .filter((a: any) => year.areas[a?.id])
+      .map((a: any) => ({ id: a.id, movement: clip(a.movement, 12), reading: clip(a.reading, 500) })),
+    dreams: (Array.isArray(r.dreams) ? r.dreams : [])
+      .filter((d: any) => Number.isInteger(d?.number) && d.number >= 1 && d.number <= year.dreams.length)
+      .map((d: any) => ({ number: d.number, alignment: clip(d.alignment, 12), evidence: clip(d.evidence, 500) })),
+    fed: clip(r.fed, 400),
+    starved: clip(r.starved, 400),
+    unspoken: clip(r.unspoken, 400),
+    carry: clip(r.carry, 400),
+  };
+}
+
 export default async (req: Request, context: Context) => {
   let input: any;
   let reader = "timekeeper";
@@ -149,49 +197,35 @@ export default async (req: Request, context: Context) => {
     return Response.json({ ok: false, error: "The reading engine is not connected." }, { status: 503 });
   }
 
-  try {
-    const anthropic = new Anthropic(); // credentials injected by Netlify AI Gateway
-    const ask = (model: string, forced: boolean) =>
-      anthropic.messages.create({
-        model,
-        max_tokens: 1600,
-        system: `${VOICES[reader]}\n\n${RULES}\n\nDeliver the reading by calling the deliver_reading tool exactly once. Write nothing outside the tool call.`,
-        tools: [TOOL],
-        // The main model does not accept a forced tool choice, so it is asked; the fallback model is forced.
-        tool_choice: forced ? { type: "tool", name: TOOL.name } : { type: "auto" },
-        messages: [{ role: "user", content: describe(year) }],
-      });
-    const began = Date.now();
-    let message = await ask(MODEL, false);
-    let block = message.content.find((b) => b.type === "tool_use");
-    if (!block) {
-      message = await ask(FALLBACK_MODEL, true);
-      block = message.content.find((b) => b.type === "tool_use");
-    }
-    if (!block || block.type !== "tool_use") throw new Error("no reading returned");
-    // timing only; nothing the person wrote is logged
-    console.log(`reading ok: ${reader}, ${message.model}, ${Date.now() - began} ms, ${message.usage?.input_tokens} in, ${message.usage?.output_tokens} out`);
-    const r: any = block.input;
-    const reading = {
-      thin: Boolean(r.thin),
-      headline: clip(r.headline, 400),
-      areas: (Array.isArray(r.areas) ? r.areas : [])
-        .filter((a: any) => year.areas[a?.id])
-        .map((a: any) => ({ id: a.id, movement: clip(a.movement, 12), reading: clip(a.reading, 500) })),
-      dreams: (Array.isArray(r.dreams) ? r.dreams : [])
-        .filter((d: any) => Number.isInteger(d?.number) && d.number >= 1 && d.number <= year.dreams.length)
-        .map((d: any) => ({ number: d.number, alignment: clip(d.alignment, 12), evidence: clip(d.evidence, 500) })),
-      fed: clip(r.fed, 400),
-      starved: clip(r.starved, 400),
-      unspoken: clip(r.unspoken, 400),
-      carry: clip(r.carry, 400),
-    };
-    return Response.json({ ok: true, reader, reading, model: message.model }, { headers: { "cache-control": "no-store" } });
-  } catch (error) {
+  const failed = (error: unknown) => {
     // The API error text describes the request shape, never the person's words.
     console.error("reading failed:", error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 400) : "unknown");
     return Response.json({ ok: false, error: "The engine stalled. Give it a moment and turn the key again." }, { status: 502 });
+  };
+  const headers = { "cache-control": "no-store" };
+
+  if (req.method === "GET") {
+    // The invented sample year: read once by the model, then kept, so it opens at once for everyone after.
+    const key = `${SAMPLE_VERSION}/${reader}`;
+    let store: ReturnType<typeof getStore> | null = null;
+    try {
+      store = getStore({ name: "sample-readings", consistency: "strong" });
+      const kept = await store.get(key, { type: "json" });
+      if (kept) return Response.json({ ok: true, reader, reading: kept, kept: true }, { headers });
+    } catch (error) {
+      console.error("sample store unavailable:", error instanceof Error ? error.name : "unknown");
+    }
+    try {
+      const reading = await compose(year, reader);
+      try { await store?.setJSON(key, reading); } catch { /* the reading still goes out */ }
+      return Response.json({ ok: true, reader, reading, kept: false }, { headers });
+    } catch (error) { return failed(error); }
   }
+
+  try {
+    const reading = await compose(year, reader);
+    return Response.json({ ok: true, reader, reading }, { headers });
+  } catch (error) { return failed(error); }
 };
 
 export const config: Config = {

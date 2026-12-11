@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="v 00.07-a">
+<meta name="version" content="v 00.08-a">
 <meta name="description" content="A year in review by the selves you lived as, read honestly against the dreams you hold.">
 <meta name="theme-color" content="#231712">
 <title>All the Me That I Was: 2026</title>
@@ -42,7 +42,7 @@
   </section>
   <footer class="fineprint">
     <button type="button" class="link-btn sound-toggle" aria-pressed="true">&#9834; Sound on</button> &middot;
-    <button type="button" class="link-btn" id="open-privacy">Privacy</button> &middot; v 00.07-a<br>
+    <button type="button" class="link-btn" id="open-privacy">Privacy</button> &middot; v 00.08-a<br>
     Made by <a href="https://momocreative.com.au" target="_blank" rel="noopener">MoMo Creative</a> in Perth, Western Australia
   </footer>
 </main>
@@ -120,6 +120,25 @@
       <p class="web-hint">Tap a brass point to open that page. The star at the centre opens your dreams.</p>
     </div>
     <section id="reading-text" class="reading-text" aria-live="polite"></section>
+  </main>
+</div>
+
+<!-- ============ SHARE ============ -->
+<div id="share" class="view view-reading view-share" hidden>
+  <header class="masthead">
+    <button type="button" class="brass-btn small" id="back-to-reading">&#8617; Reading</button>
+    <p class="masthead-title">Share My Year</p>
+    <button type="button" class="brass-btn small open-drawer" aria-haspopup="dialog">&#9776; Drawer</button>
+  </header>
+  <main class="page share-page">
+    <section class="share-picker" id="share-picker"></section>
+    <div class="share-actions">
+      <button type="button" class="brass-btn" id="share-print">Print or save as PDF</button>
+      <button type="button" class="brass-btn quiet" id="share-copy">Copy as text</button>
+      <button type="button" class="brass-btn quiet" id="share-send" hidden>Send it&hellip;</button>
+    </div>
+    <p class="share-note" id="share-note" role="status"></p>
+    <section class="share-card" id="share-card" aria-label="Your share card"></section>
   </main>
 </div>
 
