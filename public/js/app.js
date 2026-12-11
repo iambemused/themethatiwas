@@ -1,9 +1,9 @@
-// All the Me That I Was: 2026 - v 00.11-c
+// All the Me That I Was: 2026 - v 00.11-d
 // The journal: cover, two rails, six pages, the reading. Entries are saved in this browser only.
 import { play, soundOn, setSound } from './sound.js';
 import { SAMPLE_YEAR } from './sample.js';
 
-const VERSION = 'v 00.11-c';
+const VERSION = 'v 00.11-d';
 const CONSENT_KEY = 'themethatiwas-notice';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
@@ -139,7 +139,7 @@ $('open-sample').addEventListener('click', () => openCover(true, 'cartographer')
 $('continue-year').addEventListener('click', () => openCover(false, own.reader));
 $('leave-sample').addEventListener('click', () => { play('tap'); show('cover'); });
 function openJournal() {
-  $('masthead-reader').textContent = data.reader ? 'Read by ' + READERS[data.reader] : '';
+  readerLabel();
   $('sample-banner').hidden = !data.sample;
   renderAll();
   show('journal');
@@ -334,7 +334,7 @@ function spoutOffers(onYes) {
   play('squeak');
   $('spout-says').textContent = 'It looks like you’re writing a year in review. Would you like some help with that?';
   $('spout-actions').replaceChildren(
-    el('button', { type: 'button', class: 'brass-btn small', onclick: () => { play('tap'); spoutLeaves('Splendid! I’ll fetch your reader. They do the clever part.', false); onYes(); } }, 'Go on, then'),
+    el('button', { type: 'button', class: 'brass-btn small', onclick: () => { play('tap'); spoutLeaves(`Splendid! I’ll fetch ${READERS[data.reader || 'timekeeper']}. They do the clever part.`, false); onYes(); } }, 'Go on, then'),
     el('button', { type: 'button', class: 'link-btn', onclick: () => { play('tap'); spoutLeaves('Suit yourself. I’ll be in the Drawer if you need me. You won’t.', true); } }, 'No thanks'));
   clearTimeout(spoutTimer);
   spoutTimer = setTimeout(() => spoutLeaves('I’ll just… be over here, then.', false), 10000);
@@ -366,8 +366,8 @@ function askBox(areaId, stopId) {
           areas: areaId === 'dreams' ? data.areas : { [areaId]: data.areas[areaId] },
           dreams: areaId === 'dreams' ? data.dreams : [], asked: askedHere[key] || [] }),
       });
-      const body = res.status === 429 ? { ok: false, error: 'Your reader needs a minute to think. Try again shortly.' } : await res.json();
-      if (!body.ok) throw new Error(body.error || 'Your reader is lost for words.');
+      const body = res.status === 429 ? { ok: false, error: `${name} needs a minute to think. Try again shortly.` } : await res.json();
+      if (!body.ok) throw new Error(body.error || `${name} is lost for words.`);
       (askedHere[key] = askedHere[key] || []).push(body.question);
       say(body.question);
       play('clunk');
@@ -375,7 +375,7 @@ function askBox(areaId, stopId) {
       box?.focus({ preventScroll: true });
     } catch (err) {
       play('refuse');
-      say(err instanceof TypeError || err instanceof SyntaxError ? 'Your reader could not be reached. Check your connection and ask again.' : err.message, 'thinking');
+      say(err instanceof TypeError || err instanceof SyntaxError ? `${name} could not be reached. Check your connection and ask again.` : err.message, 'thinking');
     }
     btn.disabled = false;
     label();
@@ -496,9 +496,14 @@ const SAMPLE_SIG = sigOf(SAMPLE_YEAR);
 function hasConsent() { try { return localStorage.getItem(CONSENT_KEY) === 'yes'; } catch (e) { return false; } }
 function otherReader() { return data.reader === 'timekeeper' ? 'cartographer' : 'timekeeper'; }
 function readerLabel() {
-  const text = data.reader ? 'Read by ' + READERS[data.reader] : '';
-  $('masthead-reader').textContent = text;
-  $('reading-reader').textContent = text;
+  // the reader is always shown by face and by name, so "your reader" is never a mystery
+  const who = data.reader || 'timekeeper';
+  for (const id of ['masthead-reader', 'reading-reader']) {
+    const chip = $(id);
+    chip.querySelector('img').src = `assets/portrait-${who}.webp`;
+    chip.querySelector('b').textContent = READERS[who].replace(/^the /, 'The ');
+    chip.setAttribute('aria-label', `Your reader is ${READERS[who]}. Open the Drawer to change.`);
+  }
 }
 
 function openReading() {
@@ -517,7 +522,7 @@ function openReading() {
   if (saved && saved.sig === signature()) return renderReading(saved.reading, false);
   if (!filled.length) {
     return out.replaceChildren(
-      el('p', { class: 'pending', text: 'The journal is still blank. Set a dial or write a line in at least one life area, and your reader will have something to read.' }),
+      el('p', { class: 'pending', text: `The journal is still blank. Set a dial or write a line in at least one life area, and ${READERS[data.reader || 'timekeeper']} will have something to read.` }),
       el('div', { class: 'reading-actions' }, el('button', { type: 'button', class: 'brass-btn', onclick: () => { show('journal'); go('mind', 0); } }, 'Open the first page')));
   }
   if (!hasConsent() && !data.sample) {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="v 00.11-c">
+<meta name="version" content="v 00.11-d">
 <meta name="description" content="A year in review by the selves you lived as, read honestly against the dreams you hold.">
 <meta name="theme-color" content="#231712">
 <title>All the Me That I Was: 2026</title>
@@ -43,7 +43,7 @@
   </section>
   <footer class="fineprint">
     <button type="button" class="link-btn sound-toggle" aria-pressed="true">&#9834; Sound on</button> &middot;
-    <button type="button" class="link-btn" id="open-privacy">Privacy</button> &middot; v 00.11-c<br>
+    <button type="button" class="link-btn" id="open-privacy">Privacy</button> &middot; v 00.11-d<br>
     Made by <a href="https://momocreative.com.au" target="_blank" rel="noopener">MoMo Creative</a> in Perth, Western Australia
   </footer>
 </main>
@@ -53,7 +53,7 @@
   <header class="masthead">
     <button type="button" class="brass-btn small" id="close-book" aria-label="Close the journal and return to the cover">&#8617; Cover</button>
     <p class="masthead-title">All the Me That I Was <span>&middot; 2026</span></p>
-    <span class="masthead-reader" id="masthead-reader"></span>
+    <button type="button" class="reader-chip open-drawer" id="masthead-reader" aria-haspopup="dialog" title="Change your reader in the Drawer"><img src="assets/portrait-timekeeper.webp" alt="" width="34" height="34"><span class="chip-text"><small>Your reader</small><b></b></span></button>
     <button type="button" class="brass-btn small open-drawer" aria-haspopup="dialog">&#9776; Drawer</button>
   </header>
   <p class="sample-banner" id="sample-banner" hidden>This is an invented sample year. Change anything you like; nothing here is saved.
@@ -104,7 +104,7 @@
   <header class="masthead">
     <button type="button" class="brass-btn small" id="back-to-journal">&#8617; Journal</button>
     <p class="masthead-title">The Reading <span>&middot; 2026</span></p>
-    <span class="masthead-reader" id="reading-reader"></span>
+    <button type="button" class="reader-chip open-drawer" id="reading-reader" aria-haspopup="dialog" title="Change your reader in the Drawer"><img src="assets/portrait-timekeeper.webp" alt="" width="34" height="34"><span class="chip-text"><small>Your reader</small><b></b></span></button>
     <button type="button" class="brass-btn small open-drawer" aria-haspopup="dialog">&#9776; Drawer</button>
   </header>
   <main class="page reading-page" id="reading-page">

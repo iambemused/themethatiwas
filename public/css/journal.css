@@ -1,4 +1,4 @@
-/* All the Me That I Was: 2026 - v 00.11-c */
+/* All the Me That I Was: 2026 - v 00.11-d */
 :root {
   --leather: #231712;
   --leather-deep: #150d0a;
@@ -98,7 +98,12 @@ button { cursor: pointer; }
 .masthead { display: flex; align-items: center; gap: .8rem; margin-bottom: .4rem; }
 .masthead-title { flex: 1; text-align: center; font-family: var(--plate); letter-spacing: .08em; color: var(--brass-light); font-size: 1.05rem; }
 .masthead-title span { color: var(--bronze); }
-.masthead-reader { font-size: .8rem; color: #bfae8a; font-style: italic; min-width: 4.5rem; text-align: right; }
+.reader-chip { display: flex; align-items: center; gap: .45rem; padding: .15rem .7rem .15rem .15rem; border-radius: 999px; border: 1.5px solid var(--brass); background: linear-gradient(180deg, #4a2d1f, var(--mahogany)); color: var(--parchment); text-align: left; }
+.reader-chip:hover { border-color: var(--amber); }
+.reader-chip img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--brass); }
+.chip-text { display: grid; line-height: 1.1; }
+.chip-text small { font-size: .62rem; letter-spacing: .08em; text-transform: uppercase; color: #bfae8a; }
+.chip-text b { font-family: var(--plate); font-weight: 400; letter-spacing: .04em; font-size: .88rem; color: var(--brass-light); white-space: nowrap; }
 
 /* ---------- TOP RAIL (time) ---------- */
 .rail-top { position: relative; padding-top: 86px; margin-right: 18.5rem; }
@@ -420,8 +425,9 @@ textarea:focus, input[type="text"]:focus, select:focus { outline: 3px solid var(
 
   .view-journal { padding-bottom: 7.6rem; }
   .masthead-title { font-size: .8rem; letter-spacing: .04em; }
-  .masthead-reader { display: none; }
-  .masthead { gap: .4rem; }
+  .masthead { gap: .4rem; justify-content: space-between; }
+  .view-journal .masthead-title, #reading .masthead-title { display: none; }
+  .reader-chip img { width: 30px; height: 30px; }
   .headline { font-size: 1.12rem; }
   .masthead-title span { display: none; }
   .rail-top { margin-right: 0; padding-top: 68px; }
