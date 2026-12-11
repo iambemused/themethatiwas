@@ -48,7 +48,7 @@ const TOOL = {
     type: "object" as const,
     properties: {
       thin: { type: "boolean", description: "True if there was too little written to support a real reading." },
-      title: { type: "string", description: "A title for this year as if it were a book or a chapter, built from something specific the person wrote. Two to seven words, title case, no quotation marks. For example: The Year of the Rented Bench." },
+      title: { type: "string", description: "A title for this year as if it were a book or a chapter, built from something specific the person wrote. Two to seven words, title case, no quotation marks. Take its image from their own words, not from these instructions, and vary the form: it need not begin with The Year of." },
       headline: { type: "string", description: "One sentence naming the theme of the year as a whole." },
       areas: {
         type: "array",
