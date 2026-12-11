@@ -1,9 +1,9 @@
-// All the Me That I Was: 2026 - v 00.09-a
+// All the Me That I Was: 2026 - v 00.09-b
 // The journal: cover, two rails, six pages, the reading. Entries are saved in this browser only.
 import { play, soundOn, setSound } from './sound.js';
 import { SAMPLE_YEAR } from './sample.js';
 
-const VERSION = 'v 00.09-a';
+const VERSION = 'v 00.09-b';
 const CONSENT_KEY = 'themethatiwas-notice';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
@@ -692,10 +692,14 @@ $('save-file').addEventListener('click', () => {
   const snapshot = { app: 'All the Me That I Was', format: 1, version: VERSION, year: data.year, savedAt: new Date().toISOString(),
     reader: data.reader, areas: data.areas, dreams: data.dreams, readings: data.readings || {} };
   const url = URL.createObjectURL(new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' }));
-  const a = el('a', { href: url, download: `all-the-me-that-i-was-${data.year}.json` });
+  // date and time lead the name, so several saves sort in the order they were made
+  const now = new Date();
+  const two = (n) => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())} ${two(now.getHours())}${two(now.getMinutes())}`;
+  const a = el('a', { href: url, download: `${stamp} All the Me That I Was ${data.year}${data.sample ? ' (sample)' : ''}.json` });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
-  $('drawer-note').textContent = 'A copy of your year has been saved to a file. Keep it somewhere safe.';
+  $('drawer-note').textContent = `Saved to a file named "${a.download}". The date and time lead the name, so later saves sort after earlier ones.`;
 });
 $('load-file').addEventListener('change', async (e) => {
   const file = e.target.files[0];
@@ -719,7 +723,9 @@ $('load-file').addEventListener('change', async (e) => {
     own.readings = {};
     own.reader = READERS[got.reader] ? got.reader : own.reader || 'timekeeper';
     data = own; save(); play('arrive');
-    drawer.close(); current = { area: 'mind', stop: 0 }; openJournal();
+    current = { area: 'mind', stop: 0 }; openJournal(); paintDrawer();
+    const when = got.savedAt ? new Date(got.savedAt) : null;
+    $('drawer-note').textContent = when && !isNaN(when) ? `Loaded your year as it was saved on ${when.toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })} at ${when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : 'Loaded your year from the file.';
   } catch (err) {
     play('refuse');
     $('drawer-note').textContent = 'That file is not a journal saved from this app, so nothing was changed.';
