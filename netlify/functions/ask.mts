@@ -1,10 +1,11 @@
-// All the Me That I Was: 2026 - v 00.09-a
+// All the Me That I Was: 2026 - v 00.10-a
 // "Ask me": the chosen reader looks at one page of the journal and asks one pointed question,
 // to help the person past a blank page. One short model call through Netlify AI Gateway.
 // Nothing is stored and request bodies are never logged.
 import type { Config, Context } from "@netlify/functions";
 import Anthropic from "@anthropic-ai/sdk";
 import { SAMPLE_YEAR } from "../../public/js/sample.js";
+import { withinBudget, RESTING } from "../lib/budget.mts";
 
 const MODEL = "claude-haiku-5-5";
 const FALLBACK_MODEL = "claude-haiku-4-5";
@@ -94,6 +95,8 @@ export default async (req: Request, context: Context) => {
   if (areaId !== "dreams" && !STOPS[stop]) stop = "year";
   if (!Netlify.env.get("ANTHROPIC_BASE_URL")) return Response.json({ ok: false, error: "The engine is not connected." }, { status: 503 });
 
+  if (!(await withinBudget("ask"))) return Response.json({ ok: false, error: RESTING }, { status: 503 });
+
   try {
     const anthropic = new Anthropic(); // credentials injected by Netlify AI Gateway
     const ask = (model: string) =>
@@ -126,7 +129,7 @@ export const config: Config = {
   rateLimit: {
     action: "rate_limit",
     aggregateBy: ["ip", "domain"],
-    windowSize: 60,
-    windowLimit: 8,
+    windowSize: 180,
+    windowLimit: 10,
   },
 };

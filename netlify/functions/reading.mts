@@ -1,4 +1,4 @@
-// All the Me That I Was: 2026 - v 00.09-a
+// All the Me That I Was: 2026 - v 00.10-a
 // The alignment reading. One model call through Netlify AI Gateway sets the year a
 // person lived beside the dreams they hold, and reports honestly how well they align.
 // Nothing is stored and request bodies are never logged.
@@ -6,8 +6,9 @@ import type { Config, Context } from "@netlify/functions";
 import Anthropic from "@anthropic-ai/sdk";
 import { getStore } from "@netlify/blobs";
 import { SAMPLE_YEAR } from "../../public/js/sample.js";
+import { withinBudget, RESTING } from "../lib/budget.mts";
 
-const MODEL = "claude-sonnet-5-5";
+const MODEL = "claude-haiku-5-5"; // quick, and about a third of the cost of the larger model
 const FALLBACK_MODEL = "claude-haiku-4-5";
 const AREA_NAMES: Record<string, string> = {
   mind: "Mind & Spirit",
@@ -141,7 +142,7 @@ async function compose(year: ReturnType<typeof tidy>, reader: string) {
   const ask = (model: string, forced: boolean) =>
     anthropic.messages.create({
       model,
-      max_tokens: 1600,
+      max_tokens: 3000, // room for the model's own working before the reading
       system: `${VOICES[reader]}\n\n${RULES}\n\nDeliver the reading by calling the deliver_reading tool exactly once. Write nothing outside the tool call.`,
       tools: [TOOL],
       // The main model does not accept a forced tool choice, so it is asked; the fallback model is forced.
@@ -215,6 +216,7 @@ export default async (req: Request, context: Context) => {
     } catch (error) {
       console.error("sample store unavailable:", error instanceof Error ? error.name : "unknown");
     }
+    if (!(await withinBudget("reading"))) return Response.json({ ok: false, error: RESTING }, { status: 503, headers });
     try {
       const reading = await compose(year, reader);
       try { await store?.setJSON(key, reading); } catch { /* the reading still goes out */ }
@@ -222,6 +224,7 @@ export default async (req: Request, context: Context) => {
     } catch (error) { return failed(error); }
   }
 
+  if (!(await withinBudget("reading"))) return Response.json({ ok: false, error: RESTING }, { status: 503, headers });
   try {
     const reading = await compose(year, reader);
     return Response.json({ ok: true, reader, reading }, { headers });
@@ -234,7 +237,7 @@ export const config: Config = {
   rateLimit: {
     action: "rate_limit",
     aggregateBy: ["ip", "domain"],
-    windowSize: 60,
+    windowSize: 180,
     windowLimit: 4,
   },
 };
