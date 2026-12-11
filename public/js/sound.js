@@ -1,4 +1,4 @@
-// All the Me That I Was: 2026 - v 00.11-h
+// All the Me That I Was: 2026 - v 00.11-i
 // Mechanical sounds made in code (no recordings), plus a short vibration where a phone allows it.
 const KEY = 'themethatiwas-sound';
 let ctx = null;

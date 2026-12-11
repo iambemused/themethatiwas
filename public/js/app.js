@@ -1,9 +1,9 @@
-// All the Me That I Was: 2026 - v 00.11-h
+// All the Me That I Was: 2026 - v 00.11-i
 // The journal: cover, two rails, six pages, the reading. Entries are saved in this browser only.
 import { play, soundOn, setSound } from './sound.js';
 import { SAMPLE_YEAR } from './sample.js';
 
-const VERSION = 'v 00.11-h';
+const VERSION = 'v 00.11-i';
 const CONSENT_KEY = 'themethatiwas-notice';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
@@ -359,7 +359,10 @@ function spoutOffers(onYes, line, opts = {}) {
 let spoutReturned = false;
 function spoutReturns() {
   if (spoutReturned || !data.sample) return;
-  setTimeout(() => {
+  // He waits until the reading has been read: when its closing buttons scroll into view, or after 40 s.
+  let fired = false;
+  const arrive = () => {
+    if (fired) return; fired = true;
     if (spoutReturned || !data.sample || views.reading.hidden) return;
     spoutReturned = true;
     const toldNo = spoutSulking();
@@ -369,7 +372,16 @@ function spoutReturns() {
       { uninvited: true, yes: 'Show me', no: toldNo ? 'I told you to go away, Spouty!' : 'No thanks, Spouty', linger: 14000,
         yesLine: 'Splendid! Pick a reader on the cover and the journal is all yours.',
         noLine: toldNo ? 'Going! Going. You only had to say so twice.' : 'Suit yourself. I’ll be in the Drawer if you need me. You won’t.' });
-  }, 9000);
+  };
+  setTimeout(arrive, 40000);
+  setTimeout(() => {
+    const end = document.querySelector('#reading-text .reading-actions');
+    if (!end || !('IntersectionObserver' in window)) return;
+    const watch = new IntersectionObserver((seen) => {
+      if (seen.some((s) => s.isIntersecting)) { watch.disconnect(); setTimeout(arrive, 1500); }
+    });
+    watch.observe(end);
+  }, 4000);
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !spout.hidden) spoutLeaves('Suit yourself. I’ll be in the Drawer if you need me. You won’t.', true); });
 
