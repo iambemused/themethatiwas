@@ -337,7 +337,7 @@ function spoutOffers(onYes) {
     el('button', { type: 'button', class: 'brass-btn small', onclick: () => { play('tap'); spoutLeaves('Splendid! I’ll fetch your reader. They do the clever part.', false); onYes(); } }, 'Go on, then'),
     el('button', { type: 'button', class: 'link-btn', onclick: () => { play('tap'); spoutLeaves('Suit yourself. I’ll be in the Drawer if you need me. You won’t.', true); } }, 'No thanks'));
   clearTimeout(spoutTimer);
-  spoutTimer = setTimeout(() => spoutLeaves('I’ll just… be over here, then.', false), 15000);
+  spoutTimer = setTimeout(() => spoutLeaves('I’ll just… be over here, then.', false), 10000);
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !spout.hidden) spoutLeaves('Suit yourself. I’ll be in the Drawer if you need me. You won’t.', true); });
 
