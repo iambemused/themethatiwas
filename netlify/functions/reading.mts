@@ -177,7 +177,8 @@ export default async (req: Request, context: Context) => {
     };
     return Response.json({ ok: true, reader, reading, model: message.model }, { headers: { "cache-control": "no-store" } });
   } catch (error) {
-    console.error("reading failed:", error instanceof Error ? error.name : "unknown");
+    // The API error text describes the request shape, never the person's words.
+    console.error("reading failed:", error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 400) : "unknown");
     return Response.json({ ok: false, error: "The engine stalled. Give it a moment and turn the key again." }, { status: 502 });
   }
 };
