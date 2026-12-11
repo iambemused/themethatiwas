@@ -89,7 +89,7 @@ const TOOL = {
 
 // Changes whenever the sample, the voices, the rules or the model change, so a kept reading is never stale.
 const SAMPLE_VERSION = (() => {
-  const text = JSON.stringify([SAMPLE_YEAR.areas, SAMPLE_YEAR.dreams, VOICES, RULES, MODEL, TOOL]);
+  const text = JSON.stringify([SAMPLE_YEAR.areas, SAMPLE_YEAR.dreams, VOICES, RULES, MODEL, TOOL, "r2"]);
   let h = 5381;
   for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
   return "v" + h.toString(36);
@@ -145,7 +145,7 @@ async function compose(year: ReturnType<typeof tidy>, reader: string) {
   const ask = (model: string, forced: boolean) =>
     anthropic.messages.create({
       model,
-      max_tokens: 3000, // room for the model's own working before the reading
+      max_tokens: 7000, // room for the model's own working before the reading
       system: `${VOICES[reader]}\n\n${RULES}\n\nThe title, the wager and the aside sit outside your word limit. The aside alone is written in the voice of the other reader, who is this: ${VOICES[reader === "timekeeper" ? "cartographer" : "timekeeper"].replace(/Keep the whole reading under \d+ words\./, "")}\n\nDeliver the reading by calling the deliver_reading tool exactly once. Write nothing outside the tool call.`,
       tools: [TOOL],
       // The main model does not accept a forced tool choice, so it is asked; the fallback model is forced.
@@ -155,7 +155,7 @@ async function compose(year: ReturnType<typeof tidy>, reader: string) {
   const began = Date.now();
   let message = await ask(MODEL, false);
   let block = message.content.find((b) => b.type === "tool_use");
-  if (!block) {
+  if (!block || message.stop_reason === "max_tokens") {
     message = await ask(FALLBACK_MODEL, true);
     block = message.content.find((b) => b.type === "tool_use");
   }
@@ -163,7 +163,10 @@ async function compose(year: ReturnType<typeof tidy>, reader: string) {
   // timing only; nothing the person wrote is logged
   console.log(`reading ok: ${reader}, ${message.model}, ${Date.now() - began} ms, ${message.usage?.input_tokens} in, ${message.usage?.output_tokens} out`);
   const r: any = block.input;
+  // how the engine ran: no words from the journal, only the model, the time and the size of the answer
+  const meta = { model: message.model, ms: Date.now() - began, out: message.usage?.output_tokens, stop: message.stop_reason };
   return {
+    meta,
     thin: Boolean(r.thin),
     title: clip(r.title, 80).replace(/^["\u201C]+|["\u201D.]+$/g, ""),
     headline: clip(r.headline, 400),
