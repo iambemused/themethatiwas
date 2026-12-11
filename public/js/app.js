@@ -1,9 +1,9 @@
-// All the Me That I Was: 2026 - v 00.06-c
+// All the Me That I Was: 2026 - v 00.06-d
 // The journal: cover, two rails, six pages, the reading. Entries are saved in this browser only.
 import { play, soundOn, setSound } from './sound.js';
 import { SAMPLE_YEAR } from './sample.js';
 
-const VERSION = 'v 00.06-c';
+const VERSION = 'v 00.06-d';
 const CONSENT_KEY = 'themethatiwas-notice';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
@@ -14,7 +14,7 @@ const AREAS = [
   { id: 'mind', name: 'Mind & Spirit', short: 'Mind', covers: 'Thoughts, reflection, ideas, reading and learning' },
   { id: 'body', name: 'Body & Vitality', short: 'Body', covers: 'Health and fitness' },
   { id: 'kin', name: 'Kin & Connections', short: 'Kin', covers: 'Family and friends' },
-  { id: 'hearth', name: 'Hearth & Home', short: 'Hearth', covers: 'Home life and place' },
+  { id: 'hearth', name: 'Hearth & Home', short: 'Hearth', covers: 'Home, place, and the things you own' },
   { id: 'craft', name: 'Craft & Calling', short: 'Craft', covers: 'Work, interests, what you built or shipped' },
   { id: 'dreams', name: 'Dreams & Horizons', short: 'Dreams', covers: 'To have, to see, to do, to be' },
 ];
@@ -31,10 +31,10 @@ const DREAM_STOPS = [
   { id: 'someday', label: 'One Day', sub: 'on the horizon' },
 ];
 const KINDS = [
-  { id: 'have', label: 'To have' },
-  { id: 'see', label: 'To see' },
-  { id: 'do', label: 'To do' },
-  { id: 'be', label: 'To be' },
+  { id: 'have', label: 'To have', eg: 'a workshop of my own.' },
+  { id: 'see', label: 'To see', eg: 'the northern lights.' },
+  { id: 'do', label: 'To do', eg: 'walk the Bibbulmun end to end.' },
+  { id: 'be', label: 'To be', eg: 'a patient teacher.' },
 ];
 const READERS = { timekeeper: 'the Timekeeper', cartographer: 'the Cartographer' };
 
@@ -271,7 +271,7 @@ const TOPICS = {
   mind: ['Reading', 'Reflection', 'Faith or spirit', 'Ideas', 'Learning'],
   body: ['Health', 'Fitness', 'Sleep', 'Food', 'Energy'],
   kin: ['Family', 'Partner', 'Children', 'Parents', 'Friends', 'Community'],
-  hearth: ['Home', 'Garden', 'Place', 'Household', 'Rest'],
+  hearth: ['Home', 'Garden', 'Place', 'Belongings', 'Money', 'Rest'],
   craft: ['Work', 'Projects', 'Skills', 'Interests', 'Recognition'],
 };
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -357,9 +357,9 @@ function dreamsPanel() {
     return wrap;
   }
   const kindName = 'kind-' + stop.id;
-  const text = el('input', { type: 'text', maxlength: 140, placeholder: 'For instance: walk the Bibbulmun end to end.', 'aria-label': 'The dream' });
-  const areaSel = el('select', { 'aria-label': 'Which part of life does it belong to?' },
-    el('option', { value: '', text: 'Any part of life' }),
+  const text = el('input', { type: 'text', maxlength: 140, placeholder: `For instance: ${KINDS[2].eg}`, 'aria-label': 'The dream' });
+  const areaSel = el('select', { 'aria-label': 'Which part of life does it serve? Optional.' },
+    el('option', { value: '', text: 'No one part in particular' }),
     LIFE_AREAS.map((a) => el('option', { value: a.id, text: a.name })));
   const add = () => {
     const kind = wrap.querySelector(`input[name="${kindName}"]:checked`)?.value || 'do';
@@ -372,10 +372,11 @@ function dreamsPanel() {
   text.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
   wrap.append(el('div', { class: 'dream-form' },
     el('div', { class: 'chips', role: 'radiogroup', 'aria-label': 'Kind of dream' },
-      KINDS.map((k, i) => el('label', {}, el('input', { type: 'radio', name: kindName, value: k.id, checked: i === 2 }), k.label))),
+      KINDS.map((k, i) => el('label', {}, el('input', { type: 'radio', name: kindName, value: k.id, checked: i === 2,
+        onchange: () => { text.placeholder = `For instance: ${k.eg}`; } }), k.label))),
     el('label', { class: 'field-label' }, 'The dream', text),
     el('div', { class: 'dream-form-row' },
-      el('label', { class: 'field-label' }, 'Belongs to', areaSel),
+      el('label', { class: 'field-label' }, 'Serves which part of life? (optional)', areaSel),
       el('button', { type: 'button', class: 'brass-btn', onclick: add }, 'Set it down'))));
   return wrap;
 }
