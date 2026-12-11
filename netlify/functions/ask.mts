@@ -99,8 +99,10 @@ export default async (req: Request, context: Context) => {
 
   try {
     const anthropic = new Anthropic(); // credentials injected by Netlify AI Gateway
-    const ask = (model: string) =>
+    // one sentence needs no long deliberation: switch the model's private working off where it allows
+    const create = (model: string, quiet: boolean) =>
       anthropic.messages.create({
+        ...(quiet ? { thinking: { type: "disabled" as const } } : {}),
         model,
         max_tokens: 900, // room for the model's own working before the one-line answer
         system: `${VOICES[reader]}\n\n${RULES}`,
@@ -108,7 +110,8 @@ export default async (req: Request, context: Context) => {
       });
     const began = Date.now();
     let message;
-    try { message = await ask(MODEL); } catch { message = await ask(FALLBACK_MODEL); }
+    try { message = await create(MODEL, true); }
+    catch { try { message = await create(MODEL, false); } catch { message = await create(FALLBACK_MODEL, false); } }
     let question = message.content.map((b) => (b.type === "text" ? b.text : "")).join(" ").replace(/\s+/g, " ").trim();
     question = question.replace(/^["'“‘]+|["'”’]+$/g, "");
     const end = question.indexOf("?");
@@ -116,7 +119,7 @@ export default async (req: Request, context: Context) => {
     if (!question || question.length > 320) throw new Error(`no usable question (stop: ${message.stop_reason}; blocks: ${message.content.map((b) => b.type).join(",")}; length: ${question.length})`);
     // timing only; nothing the person wrote is logged
     console.log(`ask ok: ${reader}, ${message.model}, ${Date.now() - began} ms`);
-    return Response.json({ ok: true, reader, question }, { headers: { "cache-control": "no-store" } });
+    return Response.json({ ok: true, reader, question, meta: { model: message.model, ms: Date.now() - began, out: message.usage?.output_tokens } }, { headers: { "cache-control": "no-store" } });
   } catch (error) {
     console.error("ask failed:", error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 300) : "unknown");
     return Response.json({ ok: false, error: "Your reader is lost for words. Try again in a moment." }, { status: 502 });

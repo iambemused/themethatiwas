@@ -89,7 +89,7 @@ const TOOL = {
 
 // Changes whenever the sample, the voices, the rules or the model change, so a kept reading is never stale.
 const SAMPLE_VERSION = (() => {
-  const text = JSON.stringify([SAMPLE_YEAR.areas, SAMPLE_YEAR.dreams, VOICES, RULES, MODEL, TOOL, "r2"]);
+  const text = JSON.stringify([SAMPLE_YEAR.areas, SAMPLE_YEAR.dreams, VOICES, RULES, MODEL, TOOL, "r3"]);
   let h = 5381;
   for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
   return "v" + h.toString(36);
@@ -142,8 +142,20 @@ function describe(year: ReturnType<typeof tidy>) {
 
 async function compose(year: ReturnType<typeof tidy>, reader: string) {
   const anthropic = new Anthropic(); // credentials injected by Netlify AI Gateway
-  const ask = (model: string, forced: boolean) =>
+  // The reading needs no long deliberation, and the model's private working costs time and credits,
+  // so it is switched off where the model allows; if the model refuses that setting, it is asked plainly.
+  let thinking = "off";
+  const ask = async (model: string, forced: boolean) => {
+    try { return await create(model, forced, true); }
+    catch (error) {
+      if (!(error instanceof Anthropic.BadRequestError)) throw error;
+      thinking = "default";
+      return create(model, forced, false);
+    }
+  };
+  const create = (model: string, forced: boolean, quiet: boolean) =>
     anthropic.messages.create({
+      ...(quiet ? { thinking: { type: "disabled" as const } } : {}),
       model,
       max_tokens: 7000, // room for the model's own working before the reading
       system: `${VOICES[reader]}\n\n${RULES}\n\nThe title, the wager and the aside sit outside your word limit. The aside alone is written in the voice of the other reader, who is this: ${VOICES[reader === "timekeeper" ? "cartographer" : "timekeeper"].replace(/Keep the whole reading under \d+ words\./, "")}\n\nDeliver the reading by calling the deliver_reading tool exactly once. Write nothing outside the tool call.`,
@@ -164,7 +176,7 @@ async function compose(year: ReturnType<typeof tidy>, reader: string) {
   console.log(`reading ok: ${reader}, ${message.model}, ${Date.now() - began} ms, ${message.usage?.input_tokens} in, ${message.usage?.output_tokens} out`);
   const r: any = block.input;
   // how the engine ran: no words from the journal, only the model, the time and the size of the answer
-  const meta = { model: message.model, ms: Date.now() - began, out: message.usage?.output_tokens, stop: message.stop_reason };
+  const meta = { model: message.model, ms: Date.now() - began, out: message.usage?.output_tokens, stop: message.stop_reason, thinking };
   return {
     meta,
     thin: Boolean(r.thin),
