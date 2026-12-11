@@ -1,9 +1,9 @@
-// All the Me That I Was: 2026 - v 00.11-d
+// All the Me That I Was: 2026 - v 00.11-e
 // The journal: cover, two rails, six pages, the reading. Entries are saved in this browser only.
 import { play, soundOn, setSound } from './sound.js';
 import { SAMPLE_YEAR } from './sample.js';
 
-const VERSION = 'v 00.11-d';
+const VERSION = 'v 00.11-e';
 const CONSENT_KEY = 'themethatiwas-notice';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
@@ -141,6 +141,14 @@ $('leave-sample').addEventListener('click', () => { play('tap'); show('cover'); 
 function openJournal() {
   readerLabel();
   $('sample-banner').hidden = !data.sample;
+  // in the sample year no page sits blank, so Spout turns up of his own accord, once
+  if (data.sample && !nudged) {
+    setTimeout(() => {
+      if (!data.sample || nudged || views.journal.hidden) return;
+      nudged = true;
+      spoutOffers(() => document.querySelector('#page .ask-btn')?.click(), 'It looks like you’re reading someone else’s diary. Would you like some help with that?');
+    }, 5000);
+  }
   renderAll();
   show('journal');
 }
@@ -327,12 +335,12 @@ function spoutLeaves(line, sulk) {
   if (sulk) { try { localStorage.setItem(SPOUT_KEY, 'drawer'); } catch (e) { /* ignore */ } }
   spoutTimer = setTimeout(() => { spout.classList.remove('in'); setTimeout(() => { spout.hidden = true; }, 500); }, 2600);
 }
-function spoutOffers(onYes) {
+function spoutOffers(onYes, line) {
   if (spoutSulking() || !views.journal || views.journal.hidden) return;
   spout.hidden = false;
   requestAnimationFrame(() => spout.classList.add('in'));
   play('squeak');
-  $('spout-says').textContent = 'It looks like you’re writing a year in review. Would you like some help with that?';
+  $('spout-says').textContent = line || 'It looks like you’re writing a year in review. Would you like some help with that?';
   $('spout-actions').replaceChildren(
     el('button', { type: 'button', class: 'brass-btn small', onclick: () => { play('tap'); spoutLeaves(`Splendid! I’ll fetch ${READERS[data.reader || 'timekeeper']}. They do the clever part.`, false); onYes(); } }, 'Go on, then'),
     el('button', { type: 'button', class: 'link-btn', onclick: () => { play('tap'); spoutLeaves('Suit yourself. I’ll be in the Drawer if you need me. You won’t.', true); } }, 'No thanks'));
@@ -584,7 +592,7 @@ function renderReading(r, fresh) {
   // the other reader leans in a moment later, unasked
   const aside = r.aside ? el('aside', { class: 'lean-in', hidden: true },
     el('img', { src: `assets/portrait-${otherReader()}.webp`, alt: '', width: 44, height: 44 }),
-    el('div', {}, el('p', { class: 'lean-label', text: `${READERS[otherReader()].replace(/^the/, 'The')} wants a word` }), el('p', { text: r.aside }),
+    el('div', {}, el('p', { class: 'lean-label', text: `${READERS[otherReader()].replace(/^the/, 'The')} wants a word with you` }), el('p', { text: r.aside }),
       el('p', { class: 'lean-note', text: LAST_WORD[data.reader || 'timekeeper'] }))) : null;
   if (aside) {
     kids.push(aside);

@@ -1,4 +1,4 @@
-// All the Me That I Was: 2026 - v 00.11-d
+// All the Me That I Was: 2026 - v 00.11-e
 // The alignment reading. One model call through Netlify AI Gateway sets the year a
 // person lived beside the dreams they hold, and reports honestly how well they align.
 // Nothing is stored and request bodies are never logged.
@@ -81,7 +81,7 @@ const TOOL = {
       unspoken: { type: "string", description: "One sentence: a theme that runs through the year but appears in no dream. Empty string if none." },
       carry: { type: "string", description: "One question for the person to carry into next year." },
       wager: { type: "string", description: "Your wager about the person's next year, in your own voice: one or two sentences predicting which of their dreams the coming year will reach and which it will not, judged only on this year's form, ending with a short dare to prove you wrong. Playful, not unkind. It is a prediction, not advice. Empty string if there are no dreams." },
-      aside: { type: "string", description: "One or two sentences spoken by the OTHER reader, who has been reading over your shoulder and sees it differently: they disagree with you about what mattered most this year, or point to something you passed over. Written in the other reader's voice as described, addressed to the person as you. Do not name either reader." },
+      aside: { type: "string", description: "One or two sentences spoken by the OTHER reader, who has been reading over your shoulder and sees it differently: they disagree with you about what mattered most this year, or point to something you passed over. Written in the other reader's voice as described, and spoken to the person: you means the person, never the first reader." },
     },
     required: ["thin", "title", "headline", "areas", "dreams", "fed", "starved", "unspoken", "carry", "wager", "aside"],
   },
@@ -89,7 +89,7 @@ const TOOL = {
 
 // Changes whenever the sample, the voices, the rules or the model change, so a kept reading is never stale.
 const SAMPLE_VERSION = (() => {
-  const text = JSON.stringify([SAMPLE_YEAR.areas, SAMPLE_YEAR.dreams, VOICES, RULES, MODEL, TOOL, "r3"]);
+  const text = JSON.stringify([SAMPLE_YEAR.areas, SAMPLE_YEAR.dreams, VOICES, RULES, MODEL, TOOL, "r4"]);
   let h = 5381;
   for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
   return "v" + h.toString(36);
@@ -158,7 +158,7 @@ async function compose(year: ReturnType<typeof tidy>, reader: string) {
       ...(quiet ? { thinking: { type: "disabled" as const } } : {}),
       model,
       max_tokens: 7000, // room for the model's own working before the reading
-      system: `${VOICES[reader]}\n\n${RULES}\n\nThe title, the wager and the aside sit outside your word limit. The aside alone is written in the voice of the other reader, who is this: ${VOICES[reader === "timekeeper" ? "cartographer" : "timekeeper"].replace(/Keep the whole reading under \d+ words\./, "")}\n\nDeliver the reading by calling the deliver_reading tool exactly once. Write nothing outside the tool call.`,
+      system: `${VOICES[reader]}\n\n${RULES}\n\nThe title, the wager and the aside sit outside your word limit. The aside alone is spoken by the other reader, the ${reader === "timekeeper" ? "Cartographer" : "Timekeeper"}, directly to the person whose journal this is. In the aside the word you always means that person and never means you, the ${reader === "timekeeper" ? "Timekeeper" : "Cartographer"}; if the aside mentions you, it calls you the ${reader === "timekeeper" ? "Timekeeper" : "Cartographer"}, in the third person. The other reader is this: ${VOICES[reader === "timekeeper" ? "cartographer" : "timekeeper"].replace(/Keep the whole reading under \d+ words\./, "")}\n\nDeliver the reading by calling the deliver_reading tool exactly once. Write nothing outside the tool call.`,
       tools: [TOOL],
       // The main model does not accept a forced tool choice, so it is asked; the fallback model is forced.
       tool_choice: forced ? { type: "tool", name: TOOL.name } : { type: "auto" },
