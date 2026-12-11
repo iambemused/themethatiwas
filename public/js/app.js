@@ -1,0 +1,382 @@
+// All the Me That I Was: 2026 - v 00.02-a
+// Journal shell: cover, two rails, six pages, saved in this browser only.
+
+const VERSION = 'v 00.02-a';
+const STORE_KEY = 'themethatiwas-2026';
+const MAX_DREAMS = 6;
+const MAX_CHARS = 300;
+
+const AREAS = [
+  { id: 'mind', name: 'Mind & Spirit', short: 'Mind', covers: 'Thoughts, reflection, ideas, reading and learning' },
+  { id: 'body', name: 'Body & Vitality', short: 'Body', covers: 'Health and fitness' },
+  { id: 'kin', name: 'Kin & Connections', short: 'Kin', covers: 'Family and friends' },
+  { id: 'hearth', name: 'Hearth & Home', short: 'Hearth', covers: 'Home life and place' },
+  { id: 'craft', name: 'Craft & Calling', short: 'Craft', covers: 'Work, interests, what you built or shipped' },
+  { id: 'dreams', name: 'Dreams & Horizons', short: 'Dreams', covers: 'To have, to see, to do, to be' },
+];
+const LIFE_AREAS = AREAS.filter((a) => a.id !== 'dreams');
+
+const LIFE_STOPS = [
+  { id: 'jan', label: 'January', sub: 'where I started' },
+  { id: 'year', label: 'The Year', sub: 'what happened' },
+  { id: 'dec', label: 'December', sub: 'where I am now' },
+];
+const DREAM_STOPS = [
+  { id: 'next', label: 'Next Year', sub: 'close at hand' },
+  { id: 'five', label: 'Five Years', sub: 'within reach' },
+  { id: 'someday', label: 'One Day', sub: 'on the horizon' },
+];
+const KINDS = [
+  { id: 'have', label: 'To have' },
+  { id: 'see', label: 'To see' },
+  { id: 'do', label: 'To do' },
+  { id: 'be', label: 'To be' },
+];
+const READERS = { timekeeper: 'the Timekeeper', cartographer: 'the Cartographer' };
+
+// ---------- state ----------
+const blank = () => ({ version: 1, year: 2026, reader: null, areas: {}, dreams: [] });
+let data = load();
+let current = { area: 'mind', stop: 0 };
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) return Object.assign(blank(), JSON.parse(raw));
+  } catch (e) { /* storage unavailable: keep everything in memory */ }
+  return blank();
+}
+let saveTimer;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) { /* ignore */ }
+  }, 250);
+}
+function areaData(id) {
+  if (!data.areas[id]) data.areas[id] = { jan: { dial: 0, line: '' }, year: { text: '' }, dec: { dial: 0, line: '' } };
+  return data.areas[id];
+}
+function stopHasEntry(areaId, stopId) {
+  if (areaId === 'dreams') return data.dreams.some((d) => d.horizon === stopId);
+  const a = data.areas[areaId];
+  if (!a) return false;
+  if (stopId === 'year') return a.year.text.trim().length > 0;
+  return a[stopId].dial > 0 || a[stopId].line.trim().length > 0;
+}
+function areaHasEntry(areaId) {
+  const stops = areaId === 'dreams' ? DREAM_STOPS : LIFE_STOPS;
+  return stops.some((s) => stopHasEntry(areaId, s.id));
+}
+
+// ---------- tiny DOM helper ----------
+function el(tag, attrs = {}, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === false || v == null) continue;
+    if (k === 'class') node.className = v;
+    else if (k === 'text') node.textContent = v;
+    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else if (v === true) node.setAttribute(k, '');
+    else node.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null) node.append(kid);
+  return node;
+}
+const $ = (id) => document.getElementById(id);
+
+// ---------- views ----------
+const views = { cover: $('cover'), journal: $('journal'), reading: $('reading') };
+function show(name) {
+  for (const [k, v] of Object.entries(views)) v.hidden = k !== name;
+  window.scrollTo(0, 0);
+  if (name === 'journal') requestAnimationFrame(() => moveSprites(false));
+}
+
+// ---------- cover ----------
+document.querySelectorAll('.reader').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    data.reader = btn.dataset.reader;
+    save();
+    views.cover.classList.add('opening');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(() => {
+      views.cover.classList.remove('opening');
+      openJournal();
+    }, reduced ? 0 : 700);
+  });
+});
+function openJournal() {
+  $('masthead-reader').textContent = data.reader ? 'Read by ' + READERS[data.reader] : '';
+  renderAll();
+  show('journal');
+}
+$('close-book').addEventListener('click', () => show('cover'));
+
+// ---------- rails ----------
+function currentStops() { return current.area === 'dreams' ? DREAM_STOPS : LIFE_STOPS; }
+
+function renderStops() {
+  const wrap = $('stops');
+  wrap.replaceChildren(
+    ...currentStops().map((s, i) =>
+      el('button', {
+        type: 'button', class: 'stop', role: 'tab', 'aria-selected': String(i === current.stop),
+        onclick: () => go(current.area, i),
+      },
+        s.label, el('small', { text: s.sub }),
+        stopHasEntry(current.area, s.id) ? el('span', { class: 'tick', 'aria-label': 'has an entry' }) : null)));
+}
+function renderTabs() {
+  const wrap = $('tabs');
+  wrap.replaceChildren(
+    ...AREAS.map((a) =>
+      el('button', {
+        type: 'button', class: 'tab', role: 'tab', 'aria-selected': String(a.id === current.area), 'aria-label': a.name,
+        onclick: () => go(a.id, 0),
+      },
+        el('img', { src: `assets/medallion-${a.id}.webp`, alt: '', width: 42, height: 42 }),
+        el('span', { class: 'tab-long', text: a.name }),
+        el('span', { class: 'tab-short', text: a.short }),
+        areaHasEntry(a.id) ? el('span', { class: 'tick', 'aria-label': 'has an entry' }) : null)));
+}
+function refreshTicks() { renderStops(); renderTabs(); }
+
+function moveSprites(animate = true) {
+  const time = $('sprite-time');
+  const area = $('sprite-area');
+  const stopBtn = $('stops').children[current.stop];
+  const tabBtn = [...$('tabs').children][AREAS.findIndex((a) => a.id === current.area)];
+  if (!stopBtn || !tabBtn) return;
+  const phone = matchMedia('(max-width: 820px)').matches;
+  for (const s of [time, area]) s.style.transitionDuration = animate ? '' : '0s';
+
+  const stopsBox = $('stops');
+  const tx = stopsBox.offsetLeft + stopBtn.offsetLeft + stopBtn.offsetWidth / 2 - time.offsetWidth / 2;
+  time.style.transform = `translateX(${Math.round(tx)}px)`;
+
+  const tabsBox = $('tabs');
+  if (phone) {
+    const ax = tabsBox.offsetLeft + tabBtn.offsetLeft + tabBtn.offsetWidth / 2 - area.offsetWidth / 2;
+    area.style.transform = `translateX(${Math.round(ax)}px)`;
+  } else {
+    const ay = tabsBox.offsetTop + tabBtn.offsetTop + tabBtn.offsetHeight / 2 - area.offsetHeight / 2;
+    area.style.transform = `translateY(${Math.round(ay)}px)`;
+  }
+  if (animate) {
+    for (const s of [time, area]) { s.classList.remove('jaunt'); void s.offsetWidth; s.classList.add('jaunt'); }
+  }
+}
+window.addEventListener('resize', () => moveSprites(false));
+for (const id of ['sprite-time', 'sprite-area']) $(id).addEventListener('load', () => moveSprites(false));
+
+// ---------- navigation ----------
+function go(areaId, stopIndex) {
+  current = { area: areaId, stop: stopIndex };
+  renderAll();
+  moveSprites(true);
+  $('page-title').focus?.();
+}
+function stepList() {
+  const list = [];
+  for (const a of AREAS) for (let i = 0; i < 3; i++) list.push({ area: a.id, stop: i });
+  return list;
+}
+function stepIndex() { return stepList().findIndex((s) => s.area === current.area && s.stop === current.stop); }
+$('prev-step').addEventListener('click', () => { const s = stepList()[stepIndex() - 1]; if (s) go(s.area, s.stop); });
+$('next-step').addEventListener('click', () => {
+  const s = stepList()[stepIndex() + 1];
+  if (s) go(s.area, s.stop); else openReading();
+});
+
+// ---------- page ----------
+function renderAll() {
+  renderStops();
+  renderTabs();
+  renderPage();
+}
+function renderPage() {
+  const area = AREAS.find((a) => a.id === current.area);
+  $('page-medallion').src = `assets/medallion-${area.id}.webp`;
+  $('page-title').textContent = area.name;
+  $('page-title').tabIndex = -1;
+  $('page-covers').textContent = area.covers;
+  const body = $('page-body');
+  body.replaceChildren(area.id === 'dreams' ? dreamsPanel() : lifePanel(area));
+  const idx = stepIndex();
+  $('prev-step').disabled = idx === 0;
+  $('next-step').textContent = idx === stepList().length - 1 ? 'To the reading ▶' : 'Onward ▶';
+}
+
+function dial(legend, value, onChange) {
+  const name = 'dial-' + Math.random().toString(36).slice(2);
+  const studs = el('div', { class: 'dial-studs' });
+  const paint = (v) => [...studs.children].forEach((lab, i) => {
+    lab.classList.toggle('lit', i < v);
+    lab.classList.toggle('chosen', i + 1 === v);
+  });
+  for (let n = 1; n <= 5; n++) {
+    studs.append(el('label', {},
+      el('input', { type: 'radio', name, value: n, checked: n === value, 'aria-label': `${n} of 5`,
+        onchange: () => { onChange(n); paint(n); refreshTicks(); } }),
+      String(n)));
+  }
+  paint(value);
+  return el('fieldset', { class: 'dial' },
+    el('legend', { text: legend }),
+    el('div', { class: 'dial-row' },
+      studs, el('span', { class: 'dial-end', text: '1 is low ebb, 5 is full steam' })));
+}
+function textField(labelText, value, placeholder, onInput, multiline) {
+  const counter = el('span', { class: 'counter', text: `${value.length} / ${MAX_CHARS}` });
+  const input = el(multiline ? 'textarea' : 'input', {
+    type: multiline ? null : 'text', maxlength: MAX_CHARS, placeholder,
+    oninput: (e) => { onInput(e.target.value); counter.textContent = `${e.target.value.length} / ${MAX_CHARS}`; save(); refreshTicksSoon(); },
+  });
+  input.value = value;
+  return el('label', { class: 'field-label' }, labelText, counter, input);
+}
+let tickTimer;
+function refreshTicksSoon() {
+  // repainting the rails on every keystroke would steal focus on some browsers; wait for a pause
+  clearTimeout(tickTimer);
+  tickTimer = setTimeout(() => {
+    const active = document.activeElement;
+    refreshTicks();
+    moveSprites(false);
+    active?.focus?.();
+  }, 600);
+}
+
+function lifePanel(area) {
+  const d = areaData(area.id);
+  const stop = LIFE_STOPS[current.stop];
+  const wrap = el('section', {});
+  if (stop.id === 'jan') {
+    wrap.append(
+      el('h2', { class: 'stop-heading', text: 'January: where I started' }),
+      el('p', { class: 'prompt', text: `Cast your mind back to the start of the year. How did ${area.name.toLowerCase()} stand?` }),
+      dial('Set the dial for January', d.jan.dial, (n) => { d.jan.dial = n; save(); }),
+      textField('One line on where the year began', d.jan.line, 'For instance: tired, and three projects behind.', (v) => { d.jan.line = v; }));
+  } else if (stop.id === 'year') {
+    wrap.append(
+      el('h2', { class: 'stop-heading', text: 'The Year: what happened' }),
+      el('p', { class: 'prompt', text: 'What did you ship, read, learn or live through here? A few honest lines will do.' }),
+      textField('What happened', d.year.text, 'The moments that mattered, in your own words.', (v) => { d.year.text = v; }, true));
+  } else {
+    wrap.append(
+      el('h2', { class: 'stop-heading', text: 'December: where I am now' }),
+      el('p', { class: 'prompt', text: `And today? Where does ${area.name.toLowerCase()} stand as the year closes?` }),
+      dial('Set the dial for December', d.dec.dial, (n) => { d.dec.dial = n; save(); }),
+      textField('One line on where things stand', d.dec.line, 'For instance: steadier, with one thing finished.', (v) => { d.dec.line = v; }));
+  }
+  return wrap;
+}
+
+function dreamsPanel() {
+  const stop = DREAM_STOPS[current.stop];
+  const mine = data.dreams.filter((d) => d.horizon === stop.id);
+  const wrap = el('section', {});
+  wrap.append(
+    el('h2', { class: 'stop-heading', text: `${stop.label}: ${stop.sub}` }),
+    el('p', { class: 'prompt', text: 'A look back means more beside a look forward. What do you hope to have, to see, to do or to be?' }));
+
+  if (mine.length) {
+    wrap.append(el('ul', { class: 'dream-list' }, mine.map((d) =>
+      el('li', { class: 'dream' },
+        el('span', { class: 'dream-kind', text: KINDS.find((k) => k.id === d.kind).label }),
+        el('span', {}, d.text, d.area ? el('span', { class: 'dream-area', text: AREAS.find((a) => a.id === d.area).name }) : null),
+        el('button', { type: 'button', class: 'dream-remove', 'aria-label': `Remove dream: ${d.text}`,
+          onclick: () => { data.dreams = data.dreams.filter((x) => x !== d); save(); renderAll(); moveSprites(false); } }, '×')))));
+  } else {
+    wrap.append(el('p', { class: 'empty-note', text: 'No dreams set down for this horizon yet.' }));
+  }
+
+  if (data.dreams.length >= MAX_DREAMS) {
+    wrap.append(el('p', { class: 'empty-note', text: `The journal holds ${MAX_DREAMS} dreams. Remove one to add another.` }));
+    return wrap;
+  }
+  const kindName = 'kind-' + stop.id;
+  const text = el('input', { type: 'text', maxlength: 140, placeholder: 'For instance: walk the Bibbulmun end to end.', 'aria-label': 'The dream' });
+  const areaSel = el('select', { 'aria-label': 'Which part of life does it belong to?' },
+    el('option', { value: '', text: 'Any part of life' }),
+    LIFE_AREAS.map((a) => el('option', { value: a.id, text: a.name })));
+  const add = () => {
+    const kind = wrap.querySelector(`input[name="${kindName}"]:checked`)?.value || 'do';
+    const value = text.value.trim();
+    if (!value) { text.focus(); return; }
+    data.dreams.push({ kind, horizon: stop.id, area: areaSel.value || null, text: value });
+    save(); renderAll(); moveSprites(false);
+  };
+  text.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  wrap.append(el('div', { class: 'dream-form' },
+    el('div', { class: 'chips', role: 'radiogroup', 'aria-label': 'Kind of dream' },
+      KINDS.map((k, i) => el('label', {}, el('input', { type: 'radio', name: kindName, value: k.id, checked: i === 2 }), k.label))),
+    el('label', { class: 'field-label' }, 'The dream', text),
+    el('div', { class: 'dream-form-row' },
+      el('label', { class: 'field-label' }, 'Belongs to', areaSel),
+      el('button', { type: 'button', class: 'brass-btn', onclick: add }, 'Set it down'))));
+  return wrap;
+}
+
+// ---------- reading (the model's reading arrives in the next build) ----------
+$('turn-key').addEventListener('click', openReading);
+$('back-to-journal').addEventListener('click', () => show('journal'));
+
+function openReading() {
+  $('reading-reader').textContent = data.reader ? 'Read by ' + READERS[data.reader] : '';
+  $('web-wrap').replaceChildren(celestialWeb());
+  const filled = LIFE_AREAS.filter((a) => areaHasEntry(a.id));
+  const out = $('reading-text');
+  out.replaceChildren(
+    el('h2', { text: 'What the journal holds' }),
+    el('ul', {},
+      el('li', { text: `${filled.length} of ${LIFE_AREAS.length} life areas have an entry${filled.length ? ': ' + filled.map((a) => a.name).join(', ') : ''}.` }),
+      el('li', { text: `${data.dreams.length} of ${MAX_DREAMS} dreams set down.` })),
+    el('h2', { text: 'The reading' }),
+    el('p', { class: 'pending', text: 'The reading engine is being fitted. Soon your reader will set your year beside your dreams and tell you, honestly, how well the two align.' }),
+    el('p', { class: 'engine-line', id: 'engine-line', role: 'status', text: 'Warming the engine...' }));
+  show('reading');
+  fetch('/api/hello').then((r) => r.json()).then((j) => {
+    $('engine-line').textContent = j.ok ? `The engine is warm. It says: “${j.text}”` : 'The engine is resting. Try again in a moment.';
+  }).catch(() => { $('engine-line').textContent = 'The engine could not be reached from here.'; });
+}
+
+function celestialWeb() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const s = (tag, attrs, text) => {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    if (text) n.textContent = text;
+    return n;
+  };
+  const size = 380, c = size / 2, step = 26;
+  const svg = s('svg', { viewBox: `0 14 ${size} 336`, role: 'img', 'aria-label': 'Celestial web comparing January and December across five life areas' });
+  const angle = (i) => (-90 + i * 72) * Math.PI / 180;
+  const pt = (i, v) => [c + Math.cos(angle(i)) * step * v, c + Math.sin(angle(i)) * step * v];
+  for (let ring = 1; ring <= 5; ring++) {
+    svg.append(s('polygon', { points: LIFE_AREAS.map((_, i) => pt(i, ring).join(',')).join(' '), fill: 'none', stroke: '#7D5A38', 'stroke-width': ring === 5 ? 1.6 : 0.7, opacity: ring === 5 ? 0.9 : 0.5 }));
+  }
+  LIFE_AREAS.forEach((a, i) => {
+    const [x, y] = pt(i, 5);
+    svg.append(s('line', { x1: c, y1: c, x2: x, y2: y, stroke: '#7D5A38', 'stroke-width': 0.8, opacity: 0.6 }));
+    const [lx, ly] = pt(i, 6.15);
+    svg.append(s('text', { x: lx, y: ly, 'text-anchor': 'middle', 'dominant-baseline': 'middle', 'font-size': 12.5, fill: '#3B2318', 'font-family': 'Copperplate, Palatino Linotype, Georgia, serif' }, a.short));
+  });
+  const shape = (key, stroke, fill) => {
+    const vals = LIFE_AREAS.map((a) => data.areas[a.id]?.[key]?.dial || 0);
+    if (vals.filter((v) => v > 0).length < 3) return;
+    svg.append(s('polygon', { points: vals.map((v, i) => pt(i, v).join(',')).join(' '), fill, stroke, 'stroke-width': 2.4, 'stroke-linejoin': 'round' }));
+    vals.forEach((v, i) => { if (v) { const [x, y] = pt(i, v); svg.append(s('circle', { cx: x, cy: y, r: 4, fill: stroke, stroke: '#231712', 'stroke-width': 1 })); } });
+  };
+  shape('jan', '#4E7A6E', 'rgba(78,122,110,.28)');
+  shape('dec', '#D98A0B', 'rgba(245,166,35,.30)');
+  svg.append(s('circle', { cx: c, cy: c, r: 7, fill: '#C59B48', stroke: '#4f3a1c', 'stroke-width': 1.5 }));
+  const any = LIFE_AREAS.filter((a) => (data.areas[a.id]?.jan?.dial || 0) > 0 || (data.areas[a.id]?.dec?.dial || 0) > 0).length;
+  if (any < 3) svg.append(s('text', { x: c, y: 342, 'text-anchor': 'middle', 'font-size': 12, fill: '#4a3f33', 'font-style': 'italic' }, 'Set the dials in three areas to draw the web.'));
+  return svg;
+}
+
+// ---------- start ----------
+console.info('All the Me That I Was: 2026', VERSION);
+show('cover');
