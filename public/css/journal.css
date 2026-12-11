@@ -1,4 +1,4 @@
-/* All the Me That I Was: 2026 - v 00.06-a */
+/* All the Me That I Was: 2026 - v 00.07-a */
 :root {
   --leather: #231712;
   --leather-deep: #150d0a;
@@ -277,6 +277,13 @@ textarea:focus, input[type="text"]:focus, select:focus { outline: 3px solid var(
 .engine-line { margin-top: .6rem; font-style: italic; min-height: 1.5rem; }
 
 .reading-page { display: flex; flex-direction: column; }
+.reading-page.loading .web-block { display: none; }
+.reading-host { position: relative; z-index: 1; display: flex; align-items: center; gap: 1rem; justify-content: center; margin-bottom: .6rem; }
+.reading-host img { width: 84px; height: 84px; flex: none; border-radius: 50%; object-fit: cover; border: 3px solid var(--brass); box-shadow: 0 0 0 3px #1a100b, 0 4px 10px rgba(0,0,0,.35); }
+.reading-host h1 { text-align: left !important; }
+.reading-voice { font-style: italic; color: var(--ink-soft); font-size: .92rem; }
+.reading-text.fresh { animation: arrive 1.4s ease-out; }
+@keyframes arrive { 0% { opacity: 0; transform: translateY(10px); } 100% { opacity: 1; transform: none; } }
 .reading-page.reader-timekeeper .web-block { order: 3; margin-top: 1.4rem; }
 .web-block { position: relative; z-index: 1; }
 .headline { font-size: 1.28rem; line-height: 1.4; font-style: italic; text-align: center; text-wrap: balance; padding: .2rem .4rem .4rem; }

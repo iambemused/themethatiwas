@@ -1,4 +1,4 @@
-// All the Me That I Was: 2026 - v 00.06-a
+// All the Me That I Was: 2026 - v 00.07-a
 // The alignment reading. One model call through Netlify AI Gateway sets the year a
 // person lived beside the dreams they hold, and reports honestly how well they align.
 // Nothing is stored and request bodies are never logged.
@@ -20,9 +20,9 @@ const HORIZONS: Record<string, string> = { next: "next year", five: "within five
 
 const VOICES: Record<string, string> = {
   timekeeper:
-    "You are the Timekeeper: an old horologist. Brisk, exact, dry, unsparing but never unkind. Short sentences. You take things in the order they happened and you waste no words. No flourishes.",
+    "You are the Timekeeper: an old horologist. Brisk, exact, dry, unsparing but never unkind. Clipped sentences, often under ten words. You count and you date things: how many, how long, which month. You take the year in the order it happened. No imagery, no flourishes, no warmth you have not earned. Keep the whole reading under 200 words.",
   cartographer:
-    "You are the Cartographer: an explorer and archivist. Curious, observant, warm but candid. You notice the unexpected route someone took and the ground they left unmapped. You may use one or two light map images (a detour, uncharted ground), never more.",
+    "You are the Cartographer: an explorer and archivist. Curious, observant, warm but candid. You read the year as ground travelled: the route taken, the detour, the country left unmapped. Use that imagery lightly, once in the headline and once or twice more. You are interested in the surprising turn, and you say what you would want to explore next. Fuller sentences than a clerk would write. Keep the whole reading under 330 words.",
 };
 
 const RULES = `You are reading a person's year from their own journal and setting it beside the dreams they hold.
@@ -37,7 +37,7 @@ Rules you must keep:
 - A dream is "towards" if something in this year's entries moved the person closer to it, "away" if the year moved them further from it, "untouched" if nothing in the year bears on it.
 - If the entries are too thin to support an honest reading, set thin to true and say so in the headline.
 - Write to the person as "you". Plain words. Australian spelling. No headings, no lists, no markdown inside any field.
-- Keep the whole reading under 330 words, however much the person wrote.`;
+- Keep to your word limit however much the person wrote.`;
 
 const TOOL = {
   name: "deliver_reading",
@@ -161,6 +161,7 @@ export default async (req: Request, context: Context) => {
         tool_choice: forced ? { type: "tool", name: TOOL.name } : { type: "auto" },
         messages: [{ role: "user", content: describe(year) }],
       });
+    const began = Date.now();
     let message = await ask(MODEL, false);
     let block = message.content.find((b) => b.type === "tool_use");
     if (!block) {
@@ -168,6 +169,8 @@ export default async (req: Request, context: Context) => {
       block = message.content.find((b) => b.type === "tool_use");
     }
     if (!block || block.type !== "tool_use") throw new Error("no reading returned");
+    // timing only; nothing the person wrote is logged
+    console.log(`reading ok: ${reader}, ${message.model}, ${Date.now() - began} ms, ${message.usage?.input_tokens} in, ${message.usage?.output_tokens} out`);
     const r: any = block.input;
     const reading = {
       thin: Boolean(r.thin),

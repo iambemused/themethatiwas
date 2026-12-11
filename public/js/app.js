@@ -1,9 +1,9 @@
-// All the Me That I Was: 2026 - v 00.06-d
+// All the Me That I Was: 2026 - v 00.07-a
 // The journal: cover, two rails, six pages, the reading. Entries are saved in this browser only.
 import { play, soundOn, setSound } from './sound.js';
 import { SAMPLE_YEAR } from './sample.js';
 
-const VERSION = 'v 00.06-d';
+const VERSION = 'v 00.07-a';
 const CONSENT_KEY = 'themethatiwas-notice';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
@@ -37,6 +37,7 @@ const KINDS = [
   { id: 'be', label: 'To be', eg: 'a patient teacher.' },
 ];
 const READERS = { timekeeper: 'the Timekeeper', cartographer: 'the Cartographer' };
+const VOICE_NOTES = { timekeeper: 'Brisk and exact. The words first, the map after.', cartographer: 'Curious and visual. The map first, then the landmarks.' };
 
 // ---------- state ----------
 const blank = () => ({ version: 1, year: 2026, reader: null, areas: {}, dreams: [], readings: {} });
@@ -400,7 +401,12 @@ function readerLabel() {
 
 function openReading() {
   $('reading-page').classList.toggle('reader-timekeeper', data.reader === 'timekeeper');
+  $('reading-page').classList.remove('loading');
   readerLabel();
+  const who = data.reader || 'timekeeper';
+  $('reading-portrait').src = `assets/portrait-${who}.webp`;
+  $('reading-title').textContent = `${READERS[who].replace(/^the/, 'The')}\u2019s Reading`;
+  $('reading-voice').textContent = VOICE_NOTES[who];
   $('web-wrap').replaceChildren(celestialWeb());
   show('reading');
   const out = $('reading-text');
@@ -426,10 +432,18 @@ async function requestReading() {
   const out = $('reading-text');
   const reader = data.reader || 'timekeeper';
   const book = data;
-  out.replaceChildren(
-    el('div', { class: 'turning', role: 'status' },
-      el('img', { src: 'assets/key.webp', alt: '', width: 70, height: 74 }),
-      el('p', { text: `${READERS[reader].replace(/^the/, 'The')} is reading your year...` })));
+  const who = READERS[reader].replace(/^the/, 'The');
+  const steps = [`${who} opens your journal...`,
+    ...LIFE_AREAS.filter((a) => areaHasEntry(a.id)).map((a) => `Reading ${a.name}...`),
+    book.dreams.length ? 'Setting your dreams beside the year...' : 'Looking over the whole year...',
+    'Weighing what fed what...', 'Choosing the words...', 'Nearly there. A careful reading takes a moment...'];
+  const line = el('p', { text: steps[0] });
+  out.replaceChildren(el('div', { class: 'turning', role: 'status' }, el('img', { src: 'assets/key.webp', alt: '', width: 70, height: 74 }), line));
+  $('reading-page').classList.add('loading'); // the map steps aside so the turning key is always in view
+  window.scrollTo(0, 0);
+  let step = 0;
+  const ticker = setInterval(() => { step = Math.min(step + 1, steps.length - 1); line.textContent = steps[step]; if (step < steps.length - 1) play('tick', 1 + (step % 5)); }, 2600);
+  const done = () => { clearInterval(ticker); $('reading-page').classList.remove('loading'); };
   try {
     const res = await fetch('/api/reading', {
       method: 'POST', headers: { 'content-type': 'application/json' },
@@ -440,8 +454,10 @@ async function requestReading() {
     book.readings = book.readings || {};
     book.readings[reader] = { sig: JSON.stringify([book.areas, book.dreams]), reading: body.reading };
     save();
+    done();
     if (data === book && data.reader === reader && !views.reading.hidden) renderReading(body.reading, true);
   } catch (err) {
+    done();
     play('refuse');
     const message = err instanceof TypeError || err instanceof SyntaxError ? 'The engine could not be reached. Check your connection and turn the key again.' : err.message;
     out.replaceChildren(
@@ -487,6 +503,10 @@ function renderReading(r, fresh) {
       el('button', { type: 'button', class: 'brass-btn quiet', onclick: () => { play('key'); delete data.readings[data.reader]; requestReading(); } }, 'Read it again')),
     el('p', { class: 'reading-foot', text: 'A reflection on what you wrote, composed by an AI model. Not medical, financial or psychological advice.' }));
   out.replaceChildren(...kids);
+  if (fresh) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    out.classList.remove('fresh'); void out.offsetWidth; out.classList.add('fresh');
+  }
 }
 
 // ---------- the drawer: save, load, settings, about ----------
