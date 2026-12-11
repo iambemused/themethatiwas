@@ -1,4 +1,4 @@
-// All the Me That I Was: 2026 - v 00.11-f
+// All the Me That I Was: 2026 - v 00.11-g
 // An invented year for an invented person: a piano tuner who became a restorer.
 // Any likeness to a real person is accidental. Used to demonstrate the journal.
 export const SAMPLE_YEAR = {
@@ -21,6 +21,11 @@ export const SAMPLE_YEAR = {
       jan: { dial: 3, line: 'Saw my sister monthly, friends when it suited.' },
       year: { text: 'Missed two birthdays for workshop deadlines. Taught my niece to tune a string, which was the best afternoon of the year.' },
       dec: { dial: 3, line: 'Fond of everyone, present for few.' },
+    },
+    hearth: {
+      jan: { dial: 3, line: 'A flat above the chandlery. Damp in winter, half unpacked.' },
+      year: { text: 'Barely there. I slept at home and lived at the workshop. In August I finally fixed the window and hung the two pictures that had leaned against the wall for a year.' },
+      dec: { dial: 3, line: 'Still half unpacked, but the window shuts.' },
     },
     craft: {
       jan: { dial: 2, line: "Tuning other people's pianos and restless about it." },

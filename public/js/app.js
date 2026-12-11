@@ -1,9 +1,9 @@
-// All the Me That I Was: 2026 - v 00.11-f
+// All the Me That I Was: 2026 - v 00.11-g
 // The journal: cover, two rails, six pages, the reading. Entries are saved in this browser only.
 import { play, soundOn, setSound } from './sound.js';
 import { SAMPLE_YEAR } from './sample.js';
 
-const VERSION = 'v 00.11-f';
+const VERSION = 'v 00.11-g';
 const CONSENT_KEY = 'themethatiwas-notice';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
