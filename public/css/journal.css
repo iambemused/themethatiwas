@@ -1,4 +1,4 @@
-/* All the Me That I Was: 2026 - v 00.11-a */
+/* All the Me That I Was: 2026 - v 00.11-b */
 :root {
   --leather: #231712;
   --leather-deep: #150d0a;
@@ -336,6 +336,8 @@ textarea:focus, input[type="text"]:focus, select:focus { outline: 3px solid var(
   animation: lean .7s var(--spring); transform-origin: left bottom; }
 .lean-in img { width: 44px; height: 44px; flex: none; border-radius: 50%; object-fit: cover; border: 2px solid var(--brass); }
 .lean-in p { font-size: .97rem; }
+.lean-in .lean-label { font-family: var(--plate); letter-spacing: .05em; font-size: .82rem; color: var(--verdigris-deep); margin-bottom: .15rem; }
+.lean-in .lean-note { font-size: .78rem; font-style: italic; color: var(--ink-soft); margin-top: .25rem; }
 @keyframes lean { 0% { transform: translateX(-24px) rotate(-4deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
 .wager { display: flex; gap: .9rem; align-items: flex-start; margin-top: 1.3rem; padding: .9rem 1rem; border-radius: 6px; border: 1.5px solid var(--bronze);
   background: repeating-linear-gradient(135deg, rgba(125,90,56,.07) 0 10px, transparent 10px 20px), rgba(255,252,240,.7); }

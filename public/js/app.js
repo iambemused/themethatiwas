@@ -1,9 +1,9 @@
-// All the Me That I Was: 2026 - v 00.11-a
+// All the Me That I Was: 2026 - v 00.11-b
 // The journal: cover, two rails, six pages, the reading. Entries are saved in this browser only.
 import { play, soundOn, setSound } from './sound.js';
 import { SAMPLE_YEAR } from './sample.js';
 
-const VERSION = 'v 00.11-a';
+const VERSION = 'v 00.11-b';
 const CONSENT_KEY = 'themethatiwas-notice';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
@@ -312,6 +312,7 @@ function refreshTicksSoon() {
 
 // ---------- ask me: the reader puts one question to you about the page in front of you ----------
 const askedHere = {}; // questions asked on each page, kept for this visit only
+let nudged = false;
 function askBox(areaId, stopId) {
   const key = `${data.sample ? 'sample' : 'own'}/${areaId}/${stopId}`;
   const who = data.reader || 'timekeeper';
@@ -354,9 +355,14 @@ function askBox(areaId, stopId) {
     say(NOTICE, 'notice');
     extra.replaceChildren(el('button', { type: 'button', class: 'brass-btn small', onclick: () => { try { localStorage.setItem(CONSENT_KEY, 'yes'); } catch (e) { /* ignore */ } run(); } }, 'I understand. Ask me'));
   });
+  // one knowing offer per visit if a page sits blank; it never repeats and never blocks
   setTimeout(() => {
     const box = bubble.closest('section')?.querySelector('textarea, input[type="text"]');
-    if (bubble.isConnected && !bubble.classList.contains('has') && box && !box.value) { bubble.closest('.ask').classList.add('nudge'); say(`A blank page? ${name} has a question for you, if you want one.`, 'thinking'); }
+    if (nudged || !bubble.isConnected || bubble.classList.contains('has') || !box || box.value) return;
+    nudged = true;
+    bubble.closest('.ask').classList.add('nudge');
+    say('It looks like you\u2019re writing about your year. Would you like a question to get you started?', 'thinking');
+    extra.replaceChildren(el('button', { type: 'button', class: 'link-btn', onclick: () => { play('tap'); bubble.className = 'ask-bubble'; extra.replaceChildren(); } }, 'No thanks'));
   }, 14000);
   return el('div', { class: 'ask' },
     el('img', { class: 'ask-portrait', src: `assets/portrait-${who}.webp`, alt: '', width: 52, height: 52 }),
@@ -544,7 +550,8 @@ function renderReading(r, fresh) {
   // the other reader leans in a moment later, unasked
   const aside = r.aside ? el('aside', { class: 'lean-in', hidden: true },
     el('img', { src: `assets/portrait-${otherReader()}.webp`, alt: '', width: 44, height: 44 }),
-    el('p', {}, el('strong', { text: `${READERS[otherReader()].replace(/^the/, 'The')} leans in: ` }), r.aside)) : null;
+    el('div', {}, el('p', { class: 'lean-label', text: `A second opinion, unasked, from ${READERS[otherReader()]}` }), el('p', { text: r.aside }),
+      el('p', { class: 'lean-note', text: 'Your other reader looked at the same year and sees it differently.' }))) : null;
   if (aside) {
     kids.push(aside);
     setTimeout(() => { if (aside.isConnected) { aside.hidden = false; if (fresh) play('tick', 5); } }, fresh ? 3200 : 900);
