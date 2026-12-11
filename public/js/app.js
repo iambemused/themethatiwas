@@ -1,9 +1,9 @@
-// All the Me That I Was: 2026 - v 00.05-a
+// All the Me That I Was: 2026 - v 00.06-a
 // The journal: cover, two rails, six pages, the reading. Entries are saved in this browser only.
 import { play, soundOn, setSound } from './sound.js';
 import { SAMPLE_YEAR } from './sample.js';
 
-const VERSION = 'v 00.05-a';
+const VERSION = 'v 00.06-a';
 const CONSENT_KEY = 'themethatiwas-notice';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
@@ -106,6 +106,11 @@ function show(name) {
   for (const [k, v] of Object.entries(views)) v.hidden = k !== name;
   window.scrollTo(0, 0);
   if (name === 'journal') requestAnimationFrame(() => moveSprites(false));
+  if (name === 'cover') {
+    const started = Object.keys(own.areas).some((id) => { const a = own.areas[id]; return a.jan.dial || a.jan.line || a.year.text || a.dec.dial || a.dec.line; }) || own.dreams.length > 0;
+    $('cover-continue').hidden = !(started && own.reader);
+    $('choose-title').textContent = started && own.reader ? 'Or choose a reader afresh' : 'Who shall read your year?';
+  }
 }
 
 // ---------- cover ----------
@@ -124,6 +129,7 @@ function openCover(useSample, reader) {
 }
 document.querySelectorAll('.reader').forEach((btn) => btn.addEventListener('click', () => openCover(false, btn.dataset.reader)));
 $('open-sample').addEventListener('click', () => openCover(true, 'cartographer'));
+$('continue-year').addEventListener('click', () => openCover(false, own.reader));
 $('leave-sample').addEventListener('click', () => { play('tap'); show('cover'); });
 function openJournal() {
   $('masthead-reader').textContent = data.reader ? 'Read by ' + READERS[data.reader] : '';
