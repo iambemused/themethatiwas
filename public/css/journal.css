@@ -1,4 +1,4 @@
-/* All the Me That I Was: 2026 - v 00.11-b */
+/* All the Me That I Was: 2026 - v 00.11-c */
 :root {
   --leather: #231712;
   --leather-deep: #150d0a;
@@ -350,6 +350,20 @@ textarea:focus, input[type="text"]:focus, select:focus { outline: 3px solid var(
 .ask.nudge .ask-portrait { animation: nudge 1.1s var(--spring) 2; }
 @keyframes nudge { 0%, 100% { rotate: 0deg; } 30% { rotate: -12deg; } 60% { rotate: 9deg; } }
 
+/* ---------- SPOUT ---------- */
+.spout { position: fixed; z-index: 30; left: 1rem; bottom: 1rem; display: flex; align-items: flex-end; gap: .5rem; max-width: min(24rem, calc(100vw - 2rem));
+  transform: translateY(140%) rotate(-8deg); transition: transform .55s var(--spring); pointer-events: none; }
+.spout.in { transform: none; pointer-events: auto; }
+.spout-art { flex: none; filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); animation: bob 2.4s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes bob { 0%, 100% { rotate: -3deg; } 50% { rotate: 4deg; } }
+.spout-bubble { padding: .6rem .8rem; border-radius: 14px 14px 14px 4px; background: var(--parchment); color: var(--ink); border: 2px solid var(--brass); box-shadow: 0 0 0 3px #1a100b, 0 8px 20px rgba(0,0,0,.5); }
+.spout-name { font-family: var(--plate); font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; color: var(--bronze); }
+#spout-says { font-size: .98rem; line-height: 1.35; margin: .15rem 0 .4rem; }
+.spout-actions { display: flex; gap: .8rem; align-items: center; }
+.spout-actions:empty { display: none; }
+.spout .link-btn { color: var(--ink-soft); font-size: .88rem; }
+.drawer-spout { font-style: italic; }
+
 /* ---------- ASK ME ---------- */
 .ask { display: flex; gap: .75rem; align-items: flex-start; margin-top: 1.1rem; }
 .ask-portrait { width: 52px; height: 52px; flex: none; border-radius: 50%; object-fit: cover; border: 2px solid var(--brass); box-shadow: 0 0 0 2px #1a100b; }
@@ -424,6 +438,10 @@ textarea:focus, input[type="text"]:focus, select:focus { outline: 3px solid var(
   .dial-end.low { display: none; }
   .dream-form-row { grid-template-columns: 1fr; }
   .save-note { font-size: .68rem; line-height: 1.2; }
+  .spout { bottom: 6.2rem; left: .3rem; max-width: 16.5rem; gap: .3rem; }
+  .spout-art { width: 48px; height: 48px; }
+  #spout-says { font-size: .88rem; }
+  .spout-bubble { padding: .5rem .65rem; }
   .keybar { margin: 1rem 0 0; }
 
   .rail-side { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; padding: .5rem .4rem calc(.45rem + env(safe-area-inset-bottom));

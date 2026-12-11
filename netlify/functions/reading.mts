@@ -1,4 +1,4 @@
-// All the Me That I Was: 2026 - v 00.11-a
+// All the Me That I Was: 2026 - v 00.11-c
 // The alignment reading. One model call through Netlify AI Gateway sets the year a
 // person lived beside the dreams they hold, and reports honestly how well they align.
 // Nothing is stored and request bodies are never logged.

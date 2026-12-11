@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="v 00.11-b">
+<meta name="version" content="v 00.11-c">
 <meta name="description" content="A year in review by the selves you lived as, read honestly against the dreams you hold.">
 <meta name="theme-color" content="#231712">
 <title>All the Me That I Was: 2026</title>
@@ -43,7 +43,7 @@
   </section>
   <footer class="fineprint">
     <button type="button" class="link-btn sound-toggle" aria-pressed="true">&#9834; Sound on</button> &middot;
-    <button type="button" class="link-btn" id="open-privacy">Privacy</button> &middot; v 00.11-b<br>
+    <button type="button" class="link-btn" id="open-privacy">Privacy</button> &middot; v 00.11-c<br>
     Made by <a href="https://momocreative.com.au" target="_blank" rel="noopener">MoMo Creative</a> in Perth, Western Australia
   </footer>
 </main>
@@ -150,6 +150,30 @@
   <form method="dialog"><button class="brass-btn">Close</button></form>
 </dialog>
 
+<!-- Spout, the over-helpful oil can. An original character: a parody of over-eager software assistants. -->
+<div id="spout" class="spout" role="status" aria-live="polite" hidden>
+  <svg class="spout-art" viewBox="0 0 120 120" width="72" height="72" aria-hidden="true">
+    <defs><linearGradient id="spout-brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F0D695"/><stop offset=".5" stop-color="#C59B48"/><stop offset="1" stop-color="#7A5A22"/></linearGradient></defs>
+    <path d="M52 46 L96 14 L100 19 L62 54 Z" fill="url(#spout-brass)" stroke="#4f3a1c" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M100 22 q4 8 0 12 q-4 -4 0 -12z" fill="#4E7A6E" stroke="#33544b" stroke-width="1.5"/>
+    <path d="M30 60 q-22 4 -14 30 q4 12 16 12" fill="none" stroke="#7D5A38" stroke-width="7" stroke-linecap="round"/>
+    <path d="M30 52 h46 l10 52 q0 8 -8 8 h-50 q-8 0 -8 -8 z" fill="url(#spout-brass)" stroke="#4f3a1c" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="36" y="42" width="34" height="12" rx="4" fill="#7D5A38" stroke="#4f3a1c" stroke-width="2.5"/>
+    <path d="M26 96 h60" stroke="#4f3a1c" stroke-width="2" opacity=".5"/>
+    <circle cx="44" cy="76" r="6" fill="#231712"/><circle cx="45.5" cy="74.5" r="1.8" fill="#fff"/>
+    <circle cx="66" cy="76" r="10" fill="#fff8e6" stroke="#4f3a1c" stroke-width="3"/><circle cx="66" cy="77" r="5" fill="#231712"/><circle cx="67.5" cy="75.2" r="1.8" fill="#fff"/>
+    <path d="M76 80 q6 10 2 22" fill="none" stroke="#4f3a1c" stroke-width="1.5"/>
+    <path d="M36 64 q8 -7 15 -2" fill="none" stroke="#231712" stroke-width="3" stroke-linecap="round"/>
+    <path d="M57 60 q10 -9 20 -1" fill="none" stroke="#231712" stroke-width="3" stroke-linecap="round"/>
+    <path d="M44 93 q12 9 24 0" fill="none" stroke="#231712" stroke-width="3" stroke-linecap="round"/>
+  </svg>
+  <div class="spout-bubble">
+    <p class="spout-name">Spout, your over-helpful oil can</p>
+    <p id="spout-says"></p>
+    <div class="spout-actions" id="spout-actions"></div>
+  </div>
+</div>
+
 <dialog id="drawer" class="drawer" aria-labelledby="drawer-title">
   <form method="dialog" class="drawer-close"><button class="brass-btn small" aria-label="Close the drawer">Close &times;</button></form>
   <h2 id="drawer-title">The Drawer</h2>
@@ -174,6 +198,7 @@
       <button type="button" class="brass-btn quiet pick" data-pick-reader="timekeeper" aria-pressed="false">The Timekeeper</button>
       <button type="button" class="brass-btn quiet pick" data-pick-reader="cartographer" aria-pressed="false">The Cartographer</button>
     </div>
+    <p class="drawer-spout" id="drawer-spout" hidden>Spout, the over-helpful oil can, is sulking in here. <button type="button" class="link-btn" id="free-spout">Let him out</button></p>
     <div class="drawer-row">
       <button type="button" class="brass-btn quiet sound-toggle" aria-pressed="true">&#9834; Sound on</button>
       <button type="button" class="brass-btn quiet danger" id="erase-all">Erase my journal</button>

@@ -1,9 +1,9 @@
-// All the Me That I Was: 2026 - v 00.11-b
+// All the Me That I Was: 2026 - v 00.11-c
 // The journal: cover, two rails, six pages, the reading. Entries are saved in this browser only.
 import { play, soundOn, setSound } from './sound.js';
 import { SAMPLE_YEAR } from './sample.js';
 
-const VERSION = 'v 00.11-b';
+const VERSION = 'v 00.11-c';
 const CONSENT_KEY = 'themethatiwas-notice';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
@@ -37,6 +37,10 @@ const KINDS = [
   { id: 'be', label: 'To be', eg: 'a patient teacher.' },
 ];
 const READERS = { timekeeper: 'the Timekeeper', cartographer: 'the Cartographer' };
+const LAST_WORD = {
+  cartographer: '\u201CThat is exactly the sort of thing a Timekeeper would say.\u201D \u2014 your Cartographer',
+  timekeeper: '\u201CNoted. Cartographers do wander off the point.\u201D \u2014 your Timekeeper',
+};
 const VOICE_NOTES = { timekeeper: 'Brisk and exact. The words first, the map after.', cartographer: 'Curious and visual. The map first, then the landmarks.' };
 
 // ---------- state ----------
@@ -310,6 +314,33 @@ function refreshTicksSoon() {
   }, 600);
 }
 
+// ---------- Spout, the over-helpful oil can: a parody of every assistant that ever interrupted you ----------
+// He appears at most once a visit, blocks nothing, takes no for an answer, and goes to sulk in the Drawer.
+const SPOUT_KEY = 'themethatiwas-spout';
+const spout = $('spout');
+let spoutTimer;
+function spoutSulking() { try { return localStorage.getItem(SPOUT_KEY) === 'drawer'; } catch (e) { return false; } }
+function spoutLeaves(line, sulk) {
+  clearTimeout(spoutTimer);
+  $('spout-actions').replaceChildren();
+  $('spout-says').textContent = line;
+  if (sulk) { try { localStorage.setItem(SPOUT_KEY, 'drawer'); } catch (e) { /* ignore */ } }
+  spoutTimer = setTimeout(() => { spout.classList.remove('in'); setTimeout(() => { spout.hidden = true; }, 500); }, 2600);
+}
+function spoutOffers(onYes) {
+  if (spoutSulking() || !views.journal || views.journal.hidden) return;
+  spout.hidden = false;
+  requestAnimationFrame(() => spout.classList.add('in'));
+  play('squeak');
+  $('spout-says').textContent = 'It looks like you’re writing a year in review. Would you like some help with that?';
+  $('spout-actions').replaceChildren(
+    el('button', { type: 'button', class: 'brass-btn small', onclick: () => { play('tap'); spoutLeaves('Splendid! I’ll fetch your reader. They do the clever part.', false); onYes(); } }, 'Go on, then'),
+    el('button', { type: 'button', class: 'link-btn', onclick: () => { play('tap'); spoutLeaves('Suit yourself. I’ll be in the Drawer if you need me. You won’t.', true); } }, 'No thanks'));
+  clearTimeout(spoutTimer);
+  spoutTimer = setTimeout(() => spoutLeaves('I’ll just… be over here, then.', false), 15000);
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !spout.hidden) spoutLeaves('Suit yourself. I’ll be in the Drawer if you need me. You won’t.', true); });
+
 // ---------- ask me: the reader puts one question to you about the page in front of you ----------
 const askedHere = {}; // questions asked on each page, kept for this visit only
 let nudged = false;
@@ -360,9 +391,7 @@ function askBox(areaId, stopId) {
     const box = bubble.closest('section')?.querySelector('textarea, input[type="text"]');
     if (nudged || !bubble.isConnected || bubble.classList.contains('has') || !box || box.value) return;
     nudged = true;
-    bubble.closest('.ask').classList.add('nudge');
-    say('It looks like you\u2019re writing about your year. Would you like a question to get you started?', 'thinking');
-    extra.replaceChildren(el('button', { type: 'button', class: 'link-btn', onclick: () => { play('tap'); bubble.className = 'ask-bubble'; extra.replaceChildren(); } }, 'No thanks'));
+    spoutOffers(() => { if (btn.isConnected) btn.click(); });
   }, 14000);
   return el('div', { class: 'ask' },
     el('img', { class: 'ask-portrait', src: `assets/portrait-${who}.webp`, alt: '', width: 52, height: 52 }),
@@ -550,8 +579,8 @@ function renderReading(r, fresh) {
   // the other reader leans in a moment later, unasked
   const aside = r.aside ? el('aside', { class: 'lean-in', hidden: true },
     el('img', { src: `assets/portrait-${otherReader()}.webp`, alt: '', width: 44, height: 44 }),
-    el('div', {}, el('p', { class: 'lean-label', text: `A second opinion, unasked, from ${READERS[otherReader()]}` }), el('p', { text: r.aside }),
-      el('p', { class: 'lean-note', text: 'Your other reader looked at the same year and sees it differently.' }))) : null;
+    el('div', {}, el('p', { class: 'lean-label', text: `${READERS[otherReader()].replace(/^the/, 'The')} wants a word` }), el('p', { text: r.aside }),
+      el('p', { class: 'lean-note', text: LAST_WORD[data.reader || 'timekeeper'] }))) : null;
   if (aside) {
     kids.push(aside);
     setTimeout(() => { if (aside.isConnected) { aside.hidden = false; if (fresh) play('tick', 5); } }, fresh ? 3200 : 900);
@@ -709,6 +738,7 @@ $('page').addEventListener('click', (e) => { if (e.target.closest('.chips label'
 const drawer = $('drawer');
 function paintDrawer() {
   $('drawer-sample').hidden = !data.sample;
+  $('drawer-spout').hidden = !spoutSulking();
   drawer.querySelectorAll('[data-pick-reader]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pickReader === data.reader)));
 }
 document.querySelectorAll('.open-drawer').forEach((b) => b.addEventListener('click', () => { play('clunk'); paintDrawer(); drawer.showModal(); }));
@@ -777,6 +807,11 @@ $('erase-all').addEventListener('click', () => {
 });
 $('drawer-leave-sample').addEventListener('click', () => { drawer.close(); show('cover'); });
 $('drawer-version').textContent = VERSION;
+$('free-spout').addEventListener('click', () => {
+  try { localStorage.removeItem(SPOUT_KEY); } catch (e) { /* ignore */ }
+  nudged = false; play('squeak'); paintDrawer();
+  $('drawer-note').textContent = 'Spout is out. He will offer to help the next time a page sits blank. You were warned.';
+});
 
 function celestialWeb(opts = {}) {
   const areas = opts.areas || LIFE_AREAS;

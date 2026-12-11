@@ -1,4 +1,4 @@
-// All the Me That I Was: 2026 - v 00.11-a
+// All the Me That I Was: 2026 - v 00.11-c
 // Mechanical sounds made in code (no recordings), plus a short vibration where a phone allows it.
 const KEY = 'themethatiwas-sound';
 let ctx = null;
@@ -41,7 +41,7 @@ function noise(t, { dur, freq, q = 1, type = 'bandpass', gain = 0.5, attack = 0.
 function tone(t, { freq, dur, gain = 0.3, type = 'sine', drop = 0 }) {
   const o = ctx.createOscillator(); o.type = type;
   o.frequency.setValueAtTime(freq, t);
-  if (drop) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq - drop), t + dur);
+  if (drop) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq - drop), t + dur); // a negative drop sweeps upward
   const g = ctx.createGain();
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(gain, t + 0.004);
@@ -84,13 +84,18 @@ const SOUNDS = {
     noise(t, { dur: 0.7, freq: 5200, q: 0.6, type: 'highpass', gain: 0.16, attack: 0.05 });
     for (const [f, g, d] of [[1318.5, 0.22, 1.5], [1975.5, 0.1, 1.1], [2637, 0.05, 0.8]]) tone(t + 0.42, { freq: f, dur: d, gain: g });
   },
+  // Spout arrives: a small eager squeak
+  squeak(t) {
+    tone(t, { freq: 620, drop: -480, dur: 0.12, gain: 0.16, type: 'triangle' });
+    tone(t + 0.14, { freq: 880, drop: -520, dur: 0.14, gain: 0.14, type: 'triangle' });
+  },
   // something would not go: a dull double knock
   refuse(t) {
     tone(t, { freq: 120, drop: 30, dur: 0.09, gain: 0.4 });
     tone(t + 0.13, { freq: 105, drop: 30, dur: 0.11, gain: 0.4 });
   },
 };
-const BUZZ = { clunk: 12, tick: 6, tap: 5, open: [10, 60, 25], key: [8, 50, 8, 50, 22], arrive: 30, refuse: [20, 60, 20] };
+const BUZZ = { squeak: 8, clunk: 12, tick: 6, tap: 5, open: [10, 60, 25], key: [8, 50, 8, 50, 22], arrive: 30, refuse: [20, 60, 20] };
 
 export function play(name, arg) {
   try {
