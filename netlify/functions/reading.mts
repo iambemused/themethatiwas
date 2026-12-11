@@ -1,0 +1,194 @@
+// All the Me That I Was: 2026 - v 00.04-a
+// The alignment reading. One model call through Netlify AI Gateway sets the year a
+// person lived beside the dreams they hold, and reports honestly how well they align.
+// Nothing is stored and request bodies are never logged.
+import type { Config, Context } from "@netlify/functions";
+import Anthropic from "@anthropic-ai/sdk";
+import { SAMPLE_YEAR } from "../../public/js/sample.js";
+
+const MODEL = "claude-sonnet-5-5";
+const AREA_NAMES: Record<string, string> = {
+  mind: "Mind & Spirit",
+  body: "Body & Vitality",
+  kin: "Kin & Connections",
+  hearth: "Hearth & Home",
+  craft: "Craft & Calling",
+};
+const KINDS = ["have", "see", "do", "be"];
+const HORIZONS: Record<string, string> = { next: "next year", five: "within five years", someday: "one day" };
+
+const VOICES: Record<string, string> = {
+  timekeeper:
+    "You are the Timekeeper: an old horologist. Brisk, exact, dry, unsparing but never unkind. Short sentences. You take things in the order they happened and you waste no words. No flourishes.",
+  cartographer:
+    "You are the Cartographer: an explorer and archivist. Curious, observant, warm but candid. You notice the unexpected route someone took and the ground they left unmapped. You may use one or two light map images (a detour, uncharted ground), never more.",
+};
+
+const RULES = `You are reading a person's year from their own journal and setting it beside the dreams they hold.
+
+Rules you must keep:
+- Use only what the person wrote. Never invent events, people, feelings or facts.
+- Quote a few of their own words as evidence, briefly, inside double quotation marks.
+- Be honest. No flattery and no cheerleading. If the year did not touch a dream, say so plainly.
+- Give no medical, financial, legal or psychological advice, and no diagnosis. Reflect; do not prescribe.
+- Dial settings run from 1 (low ebb) to 5 (full steam). A dial of 0 means it was not set.
+- An area "advanced" if December is higher than January or the words show clear gain, "slipped" if lower or the words show loss, "held" if much the same, "unclear" if there is too little to tell.
+- A dream is "towards" if something in this year's entries moved the person closer to it, "away" if the year moved them further from it, "untouched" if nothing in the year bears on it.
+- If the entries are too thin to support an honest reading, set thin to true and say so in the headline.
+- Write to the person as "you". Plain words. Australian spelling. No headings, no lists, no markdown inside any field.
+- Keep the whole reading under 330 words.`;
+
+const TOOL = {
+  name: "deliver_reading",
+  description: "Deliver the finished reading of the person's year.",
+  input_schema: {
+    type: "object" as const,
+    properties: {
+      thin: { type: "boolean", description: "True if there was too little written to support a real reading." },
+      headline: { type: "string", description: "One sentence naming the theme of the year as a whole." },
+      areas: {
+        type: "array",
+        description: "One entry for each life area the person wrote about. Leave out areas with no entry.",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string", enum: Object.keys(AREA_NAMES) },
+            movement: { type: "string", enum: ["advanced", "held", "slipped", "unclear"] },
+            reading: { type: "string", description: "One or two sentences." },
+          },
+          required: ["id", "movement", "reading"],
+        },
+      },
+      dreams: {
+        type: "array",
+        description: "One entry for each dream, using the dream's number.",
+        items: {
+          type: "object",
+          properties: {
+            number: { type: "integer" },
+            alignment: { type: "string", enum: ["towards", "untouched", "away"] },
+            evidence: { type: "string", description: "One sentence, quoting the entry that shows it where one exists." },
+          },
+          required: ["number", "alignment", "evidence"],
+        },
+      },
+      fed: { type: "string", description: "One sentence: an area that fed another this year. Empty string if none is evident." },
+      starved: { type: "string", description: "One sentence: an area that grew at another's expense. Empty string if none is evident." },
+      unspoken: { type: "string", description: "One sentence: a theme that runs through the year but appears in no dream. Empty string if none." },
+      carry: { type: "string", description: "One question for the person to carry into next year." },
+    },
+    required: ["thin", "headline", "areas", "dreams", "fed", "starved", "unspoken", "carry"],
+  },
+};
+
+const clip = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
+const dial = (value: unknown) => (Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 5 ? (value as number) : 0);
+
+function tidy(input: any) {
+  const areas: Record<string, any> = {};
+  for (const id of Object.keys(AREA_NAMES)) {
+    const a = input?.areas?.[id];
+    if (!a) continue;
+    const entry = {
+      jan: { dial: dial(a.jan?.dial), line: clip(a.jan?.line, 300) },
+      year: clip(a.year?.text, 300),
+      dec: { dial: dial(a.dec?.dial), line: clip(a.dec?.line, 300) },
+    };
+    if (entry.jan.dial || entry.jan.line || entry.year || entry.dec.dial || entry.dec.line) areas[id] = entry;
+  }
+  const dreams = (Array.isArray(input?.dreams) ? input.dreams : [])
+    .slice(0, 6)
+    .map((d: any) => ({
+      kind: KINDS.includes(d?.kind) ? d.kind : "do",
+      horizon: HORIZONS[d?.horizon] ? d.horizon : "someday",
+      area: AREA_NAMES[d?.area] ? d.area : null,
+      text: clip(d?.text, 140),
+    }))
+    .filter((d: any) => d.text);
+  return { areas, dreams };
+}
+
+function describe(year: ReturnType<typeof tidy>) {
+  const lines: string[] = ["THE YEAR, BY LIFE AREA"];
+  for (const [id, a] of Object.entries(year.areas)) {
+    lines.push(
+      `\n${AREA_NAMES[id]} (id: ${id})`,
+      `  January dial: ${a.jan.dial}. Where I started: ${a.jan.line || "(nothing written)"}`,
+      `  What happened: ${a.year || "(nothing written)"}`,
+      `  December dial: ${a.dec.dial}. Where I am now: ${a.dec.line || "(nothing written)"}`
+    );
+  }
+  lines.push("\nDREAMS");
+  if (!year.dreams.length) lines.push("  (none set down)");
+  year.dreams.forEach((d: any, i: number) => {
+    lines.push(`  ${i + 1}. To ${d.kind}, ${HORIZONS[d.horizon]}${d.area ? `, tagged ${AREA_NAMES[d.area]}` : ""}: ${d.text}`);
+  });
+  return lines.join("\n");
+}
+
+export default async (req: Request, context: Context) => {
+  let input: any;
+  let reader = "timekeeper";
+  if (req.method === "GET") {
+    // A fixed, invented sample year, so the engine can be checked without typing.
+    input = SAMPLE_YEAR;
+    reader = new URL(req.url).searchParams.get("reader") === "cartographer" ? "cartographer" : "timekeeper";
+  } else {
+    const raw = await req.text();
+    if (raw.length > 12000) return Response.json({ ok: false, error: "The journal is too long to read in one sitting." }, { status: 413 });
+    try { input = JSON.parse(raw); } catch { return Response.json({ ok: false, error: "The journal arrived garbled." }, { status: 400 }); }
+    reader = input?.reader === "cartographer" ? "cartographer" : "timekeeper";
+  }
+
+  const year = tidy(input);
+  if (!Object.keys(year.areas).length) {
+    return Response.json({ ok: false, error: "There is nothing written yet. Fill in at least one life area first." }, { status: 422 });
+  }
+  if (!Netlify.env.get("ANTHROPIC_BASE_URL")) {
+    return Response.json({ ok: false, error: "The reading engine is not connected." }, { status: 503 });
+  }
+
+  try {
+    const anthropic = new Anthropic(); // credentials injected by Netlify AI Gateway
+    const message = await anthropic.messages.create({
+      model: MODEL,
+      max_tokens: 1400,
+      system: `${VOICES[reader]}\n\n${RULES}`,
+      tools: [TOOL],
+      tool_choice: { type: "tool", name: TOOL.name },
+      messages: [{ role: "user", content: describe(year) }],
+    });
+    const block = message.content.find((b) => b.type === "tool_use");
+    if (!block || block.type !== "tool_use") throw new Error("no reading returned");
+    const r: any = block.input;
+    const reading = {
+      thin: Boolean(r.thin),
+      headline: clip(r.headline, 400),
+      areas: (Array.isArray(r.areas) ? r.areas : [])
+        .filter((a: any) => year.areas[a?.id])
+        .map((a: any) => ({ id: a.id, movement: clip(a.movement, 12), reading: clip(a.reading, 500) })),
+      dreams: (Array.isArray(r.dreams) ? r.dreams : [])
+        .filter((d: any) => Number.isInteger(d?.number) && d.number >= 1 && d.number <= year.dreams.length)
+        .map((d: any) => ({ number: d.number, alignment: clip(d.alignment, 12), evidence: clip(d.evidence, 500) })),
+      fed: clip(r.fed, 400),
+      starved: clip(r.starved, 400),
+      unspoken: clip(r.unspoken, 400),
+      carry: clip(r.carry, 400),
+    };
+    return Response.json({ ok: true, reader, reading, model: message.model }, { headers: { "cache-control": "no-store" } });
+  } catch (error) {
+    console.error("reading failed:", error instanceof Error ? error.name : "unknown");
+    return Response.json({ ok: false, error: "The engine stalled. Give it a moment and turn the key again." }, { status: 502 });
+  }
+};
+
+export const config: Config = {
+  path: "/api/reading",
+  method: ["GET", "POST"],
+  rateLimit: {
+    action: "rate_limit",
+    aggregateBy: ["ip", "domain"],
+    windowSize: 60,
+    windowLimit: 4,
+  },
+};

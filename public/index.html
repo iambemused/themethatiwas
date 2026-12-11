@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="v 00.03-a">
+<meta name="version" content="v 00.04-a">
 <meta name="description" content="A year in review by the selves you lived as, read honestly against the dreams you hold.">
 <meta name="theme-color" content="#231712">
 <title>All the Me That I Was: 2026</title>
@@ -36,8 +36,12 @@
         <span class="reader-style">Curious and visual. The map first, then the landmarks.</span>
       </button>
     </div>
+    <p class="cover-sample"><button type="button" class="brass-btn" id="open-sample">Or browse an invented sample year</button></p>
   </section>
-  <footer class="fineprint">v 00.03-a &middot; Your entries stay in this browser.</footer>
+  <footer class="fineprint">
+    <button type="button" class="link-btn sound-toggle" aria-pressed="true">&#9834; Sound on</button> &middot;
+    <button type="button" class="link-btn" id="open-privacy">Privacy</button> &middot; v 00.04-a
+  </footer>
 </main>
 
 <!-- ============ JOURNAL ============ -->
@@ -46,7 +50,10 @@
     <button type="button" class="brass-btn small" id="close-book" aria-label="Close the journal and return to the cover">&#8617; Cover</button>
     <p class="masthead-title">All the Me That I Was <span>&middot; 2026</span></p>
     <span class="masthead-reader" id="masthead-reader"></span>
+    <button type="button" class="brass-btn small sound-toggle" aria-pressed="true">&#9834; Sound on</button>
   </header>
+  <p class="sample-banner" id="sample-banner" hidden>This is an invented sample year. Change anything you like; nothing here is saved.
+    <button type="button" class="link-btn" id="leave-sample">Start my own year</button></p>
 
   <!-- Top rail: time -->
   <nav class="rail rail-top" aria-label="Time of year">
@@ -93,15 +100,25 @@
     <button type="button" class="brass-btn small" id="back-to-journal">&#8617; Journal</button>
     <p class="masthead-title">The Reading <span>&middot; 2026</span></p>
     <span class="masthead-reader" id="reading-reader"></span>
+    <button type="button" class="brass-btn small sound-toggle" aria-pressed="true">&#9834; Sound on</button>
   </header>
-  <main class="page reading-page">
-    <h1 id="reading-title">Your year, at a glance</h1>
-    <div class="web-wrap" id="web-wrap"></div>
-    <p class="web-legend"><span class="swatch jan"></span> January <span class="swatch dec"></span> December</p>
-    <p class="web-hint">Tap a brass point to open that page. The star at the centre opens your dreams.</p>
-    <section id="reading-text" class="reading-text"></section>
+  <main class="page reading-page" id="reading-page">
+    <h1 id="reading-title">The Reading of Your Year</h1>
+    <div class="web-block">
+      <div class="web-wrap" id="web-wrap"></div>
+      <p class="web-legend"><span class="swatch jan"></span> January <span class="swatch dec"></span> December</p>
+      <p class="web-hint">Tap a brass point to open that page. The star at the centre opens your dreams.</p>
+    </div>
+    <section id="reading-text" class="reading-text" aria-live="polite"></section>
   </main>
 </div>
+
+<dialog id="privacy" class="privacy" aria-labelledby="privacy-title">
+  <h2 id="privacy-title">Your words and this journal</h2>
+  <p id="privacy-text"></p>
+  <p>No accounts, no tracking and no cookies. To erase everything, clear this site's data in your browser.</p>
+  <form method="dialog"><button class="brass-btn">Close</button></form>
+</dialog>
 
 <script type="module" src="js/app.js"></script>
 </body>

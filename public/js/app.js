@@ -1,7 +1,10 @@
-// All the Me That I Was: 2026 - v 00.03-a
-// Journal shell: cover, two rails, six pages, saved in this browser only.
+// All the Me That I Was: 2026 - v 00.04-a
+// The journal: cover, two rails, six pages, the reading. Entries are saved in this browser only.
+import { play, soundOn, setSound } from './sound.js';
+import { SAMPLE_YEAR } from './sample.js';
 
-const VERSION = 'v 00.03-a';
+const VERSION = 'v 00.04-a';
+const CONSENT_KEY = 'themethatiwas-notice';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
 const MAX_CHARS = 300;
@@ -35,8 +38,9 @@ const KINDS = [
 const READERS = { timekeeper: 'the Timekeeper', cartographer: 'the Cartographer' };
 
 // ---------- state ----------
-const blank = () => ({ version: 1, year: 2026, reader: null, areas: {}, dreams: [] });
-let data = load();
+const blank = () => ({ version: 1, year: 2026, reader: null, areas: {}, dreams: [], readings: {} });
+const own = load();
+let data = own; // either the person's own year, or the invented sample
 let current = { area: 'mind', stop: 0 };
 
 function load() {
@@ -48,9 +52,10 @@ function load() {
 }
 let saveTimer;
 function save() {
+  if (data.sample) return; // the sample is never written to storage
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) { /* ignore */ }
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(own)); } catch (e) { /* ignore */ }
   }, 250);
 }
 function areaData(id) {
@@ -94,24 +99,29 @@ function show(name) {
 }
 
 // ---------- cover ----------
-document.querySelectorAll('.reader').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    data.reader = btn.dataset.reader;
+function openCover(useSample, reader) {
+    data = useSample ? Object.assign(structuredClone(SAMPLE_YEAR), { readings: {} }) : own;
+    data.reader = reader;
     save();
+    play('open');
+    current = { area: 'mind', stop: 0 };
     views.cover.classList.add('opening');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     setTimeout(() => {
       views.cover.classList.remove('opening');
       openJournal();
     }, reduced ? 0 : 700);
-  });
-});
+}
+document.querySelectorAll('.reader').forEach((btn) => btn.addEventListener('click', () => openCover(false, btn.dataset.reader)));
+$('open-sample').addEventListener('click', () => openCover(true, 'cartographer'));
+$('leave-sample').addEventListener('click', () => { play('tap'); show('cover'); });
 function openJournal() {
   $('masthead-reader').textContent = data.reader ? 'Read by ' + READERS[data.reader] : '';
+  $('sample-banner').hidden = !data.sample;
   renderAll();
   show('journal');
 }
-$('close-book').addEventListener('click', () => show('cover'));
+$('close-book').addEventListener('click', () => { play('tap'); show('cover'); });
 
 // ---------- rails ----------
 function currentStops() { return current.area === 'dreams' ? DREAM_STOPS : LIFE_STOPS; }
@@ -171,7 +181,8 @@ window.addEventListener('resize', () => moveSprites(false));
 for (const id of ['sprite-time', 'sprite-area']) $(id).addEventListener('load', () => moveSprites(false));
 
 // ---------- navigation ----------
-function go(areaId, stopIndex) {
+function go(areaId, stopIndex, quiet) {
+  if (!quiet) play('clunk');
   current = { area: areaId, stop: stopIndex };
   renderAll();
   moveSprites(true);
@@ -218,7 +229,7 @@ function dial(legend, value, onChange) {
   for (let n = 1; n <= 5; n++) {
     studs.append(el('label', {},
       el('input', { type: 'radio', name, value: n, checked: n === value, 'aria-label': `${n} of 5`,
-        onchange: () => { onChange(n); paint(n); refreshTicks(); } }),
+        onchange: () => { onChange(n); paint(n); play('tick', n); refreshTicks(); } }),
       String(n)));
   }
   paint(value);
@@ -287,7 +298,7 @@ function dreamsPanel() {
         el('span', { class: 'dream-kind', text: KINDS.find((k) => k.id === d.kind).label }),
         el('span', {}, d.text, d.area ? el('span', { class: 'dream-area', text: AREAS.find((a) => a.id === d.area).name }) : null),
         el('button', { type: 'button', class: 'dream-remove', 'aria-label': `Remove dream: ${d.text}`,
-          onclick: () => { data.dreams = data.dreams.filter((x) => x !== d); save(); renderAll(); moveSprites(false); } }, '×')))));
+          onclick: () => { data.dreams = data.dreams.filter((x) => x !== d); play('tap'); save(); renderAll(); moveSprites(false); } }, '×')))));
   } else {
     wrap.append(el('p', { class: 'empty-note', text: 'No dreams set down for this horizon yet.' }));
   }
@@ -304,7 +315,8 @@ function dreamsPanel() {
   const add = () => {
     const kind = wrap.querySelector(`input[name="${kindName}"]:checked`)?.value || 'do';
     const value = text.value.trim();
-    if (!value) { text.focus(); return; }
+    if (!value) { play('refuse'); text.focus(); return; }
+    play('tick', 4);
     data.dreams.push({ kind, horizon: stop.id, area: areaSel.value || null, text: value });
     save(); renderAll(); moveSprites(false);
   };
@@ -319,28 +331,126 @@ function dreamsPanel() {
   return wrap;
 }
 
-// ---------- reading (the model's reading arrives in the next build) ----------
-$('turn-key').addEventListener('click', openReading);
-$('back-to-journal').addEventListener('click', () => show('journal'));
+// ---------- the reading ----------
+const MOVES = { advanced: ['▲', 'Advanced'], held: ['●', 'Held'], slipped: ['▼', 'Slipped'], unclear: ['?', 'Unclear'] };
+const ALIGNS = { towards: ['→', 'Moved towards'], untouched: ['○', 'Untouched'], away: ['←', 'Moved away'] };
+const NOTICE = 'Your entries are kept in this browser only. When you ask for a reading, your words are sent to an AI model to write it and are not stored afterwards. Leave out anything you would not want processed that way. The reading is a reflection on what you wrote. It is not medical, financial or psychological advice.';
+
+$('turn-key').addEventListener('click', () => { play('key'); openReading(); });
+$('back-to-journal').addEventListener('click', () => { play('tap'); show('journal'); });
+
+function signature() { return JSON.stringify([data.areas, data.dreams]); }
+function hasConsent() { try { return localStorage.getItem(CONSENT_KEY) === 'yes'; } catch (e) { return false; } }
+function otherReader() { return data.reader === 'timekeeper' ? 'cartographer' : 'timekeeper'; }
+function readerLabel() {
+  const text = data.reader ? 'Read by ' + READERS[data.reader] : '';
+  $('masthead-reader').textContent = text;
+  $('reading-reader').textContent = text;
+}
 
 function openReading() {
-  $('reading-reader').textContent = data.reader ? 'Read by ' + READERS[data.reader] : '';
+  $('reading-page').classList.toggle('reader-timekeeper', data.reader === 'timekeeper');
+  readerLabel();
   $('web-wrap').replaceChildren(celestialWeb());
-  const filled = LIFE_AREAS.filter((a) => areaHasEntry(a.id));
-  const out = $('reading-text');
-  out.replaceChildren(
-    el('h2', { text: 'What the journal holds' }),
-    el('ul', {},
-      el('li', { text: `${filled.length} of ${LIFE_AREAS.length} life areas have an entry${filled.length ? ': ' + filled.map((a) => a.name).join(', ') : ''}.` }),
-      el('li', { text: `${data.dreams.length} of ${MAX_DREAMS} dreams set down.` })),
-    el('h2', { text: 'The reading' }),
-    el('p', { class: 'pending', text: 'The reading engine is being fitted. Soon your reader will set your year beside your dreams and tell you, honestly, how well the two align.' }),
-    el('p', { class: 'engine-line', id: 'engine-line', role: 'status', text: 'Warming the engine...' }));
   show('reading');
-  fetch('/api/hello').then((r) => r.json()).then((j) => {
-    $('engine-line').textContent = j.ok ? `The engine is warm. It says: “${j.text}”` : 'The engine is resting. Try again in a moment.';
-  }).catch(() => { $('engine-line').textContent = 'The engine could not be reached from here.'; });
+  const out = $('reading-text');
+  const filled = LIFE_AREAS.filter((a) => areaHasEntry(a.id));
+  const saved = data.readings?.[data.reader];
+  if (saved && saved.sig === signature()) return renderReading(saved.reading, false);
+  if (!filled.length) {
+    return out.replaceChildren(
+      el('p', { class: 'pending', text: 'The journal is still blank. Set a dial or write a line in at least one life area, and your reader will have something to read.' }),
+      el('div', { class: 'reading-actions' }, el('button', { type: 'button', class: 'brass-btn', onclick: () => { show('journal'); go('mind', 0); } }, 'Open the first page')));
+  }
+  if (!hasConsent() && !data.sample) {
+    return out.replaceChildren(
+      el('h2', { text: 'Before the first reading' }),
+      el('p', { class: 'pending notice', text: NOTICE }),
+      el('div', { class: 'reading-actions' },
+        el('button', { type: 'button', class: 'brass-btn', onclick: () => { try { localStorage.setItem(CONSENT_KEY, 'yes'); } catch (e) { /* ignore */ } play('key'); requestReading(); } }, 'I understand. Read my year')));
+  }
+  requestReading();
 }
+
+async function requestReading() {
+  const out = $('reading-text');
+  const reader = data.reader || 'timekeeper';
+  const book = data;
+  out.replaceChildren(
+    el('div', { class: 'turning', role: 'status' },
+      el('img', { src: 'assets/key.webp', alt: '', width: 70, height: 74 }),
+      el('p', { text: `${READERS[reader].replace(/^the/, 'The')} is reading your year...` })));
+  try {
+    const res = await fetch('/api/reading', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ reader, areas: book.areas, dreams: book.dreams }),
+    });
+    const body = res.status === 429 ? { ok: false, error: 'The engine needs a minute to cool. Try again shortly.' } : await res.json();
+    if (!body.ok) throw new Error(body.error || 'The engine stalled.');
+    book.readings = book.readings || {};
+    book.readings[reader] = { sig: JSON.stringify([book.areas, book.dreams]), reading: body.reading };
+    save();
+    if (data === book && data.reader === reader && !views.reading.hidden) renderReading(body.reading, true);
+  } catch (err) {
+    play('refuse');
+    const message = err instanceof TypeError || err instanceof SyntaxError ? 'The engine could not be reached. Check your connection and turn the key again.' : err.message;
+    out.replaceChildren(
+      el('p', { class: 'pending', role: 'alert', text: message }),
+      el('div', { class: 'reading-actions' }, el('button', { type: 'button', class: 'brass-btn', onclick: () => { play('key'); requestReading(); } }, 'Turn the key again')));
+  }
+}
+
+function renderReading(r, fresh) {
+  if (fresh) play('arrive');
+  const out = $('reading-text');
+  const kids = [el('p', { class: 'headline', text: r.headline })];
+  if (r.areas.length) {
+    kids.push(el('h2', { text: 'The year, area by area' }),
+      el('ul', { class: 'findings' }, r.areas.map((a) => {
+        const [mark, word] = MOVES[a.movement] || MOVES.unclear;
+        const area = AREAS.find((x) => x.id === a.id);
+        return el('li', {},
+          el('span', { class: `badge move-${a.movement}` }, el('span', { 'aria-hidden': 'true', text: mark + ' ' }), word),
+          el('strong', { text: area ? area.name : a.id }), el('span', { class: 'finding-text', text: a.reading }));
+      })));
+  }
+  if (r.dreams.length) {
+    kids.push(el('h2', { text: 'Your dreams, beside the year' }),
+      el('ul', { class: 'findings' }, r.dreams.map((d) => {
+        const dream = data.dreams[d.number - 1];
+        const [mark, word] = ALIGNS[d.alignment] || ALIGNS.untouched;
+        return el('li', {},
+          el('span', { class: `badge align-${d.alignment}` }, el('span', { 'aria-hidden': 'true', text: mark + ' ' }), word),
+          el('strong', { text: dream ? dream.text : `Dream ${d.number}` }), el('span', { class: 'finding-text', text: d.evidence }));
+      })));
+  }
+  const notes = [['Fed', r.fed], ['Starved', r.starved], ['Unspoken', r.unspoken]].filter(([, t]) => t);
+  if (notes.length) {
+    kids.push(el('h2', { text: 'Across the whole' }),
+      el('dl', { class: 'notes' }, notes.flatMap(([k, t]) => [el('dt', { text: k }), el('dd', { text: t })])));
+  }
+  if (r.carry) kids.push(el('h2', { text: 'To carry into next year' }), el('p', { class: 'carry', text: r.carry }));
+  const other = otherReader();
+  kids.push(
+    el('div', { class: 'reading-actions' },
+      el('button', { type: 'button', class: 'brass-btn', onclick: () => { play('clunk'); data.reader = other; save(); openReading(); } }, `Hear it from ${READERS[other]}`),
+      el('button', { type: 'button', class: 'brass-btn quiet', onclick: () => { play('key'); delete data.readings[data.reader]; requestReading(); } }, 'Read it again')),
+    el('p', { class: 'reading-foot', text: 'A reflection on what you wrote, composed by an AI model. Not medical, financial or psychological advice.' }));
+  out.replaceChildren(...kids);
+}
+
+// ---------- sound control and privacy note ----------
+function paintSound() {
+  document.querySelectorAll('.sound-toggle').forEach((b) => {
+    b.setAttribute('aria-pressed', String(soundOn()));
+    b.textContent = soundOn() ? '♪ Sound on' : '♪ Sound off';
+  });
+}
+document.querySelectorAll('.sound-toggle').forEach((b) => b.addEventListener('click', () => { setSound(!soundOn()); paintSound(); }));
+paintSound();
+$('privacy-text').textContent = NOTICE;
+$('open-privacy').addEventListener('click', () => { play('tap'); $('privacy').showModal(); });
+$('page').addEventListener('click', (e) => { if (e.target.closest('.chips label')) play('tap'); });
 
 function celestialWeb() {
   const NS = 'http://www.w3.org/2000/svg';

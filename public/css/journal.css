@@ -1,4 +1,4 @@
-/* All the Me That I Was: 2026 - v 00.03-a */
+/* All the Me That I Was: 2026 - v 00.04-a */
 :root {
   --leather: #231712;
   --leather-deep: #150d0a;
@@ -241,6 +241,40 @@ textarea:focus, input[type="text"]:focus, select:focus { outline: 3px solid var(
 .reading-text .pending { padding: .8rem 1rem; border-radius: 8px; border: 1.5px dashed var(--bronze); background: rgba(255,252,240,.5); font-style: italic; }
 .engine-line { margin-top: .6rem; font-style: italic; min-height: 1.5rem; }
 
+.reading-page { display: flex; flex-direction: column; }
+.reading-page.reader-timekeeper .web-block { order: 3; margin-top: 1.4rem; }
+.web-block { position: relative; z-index: 1; }
+.headline { font-size: 1.28rem; line-height: 1.4; font-style: italic; text-align: center; text-wrap: balance; padding: .2rem .4rem .4rem; }
+.findings { list-style: none; padding: 0 !important; margin: 0; display: grid; gap: .7rem; }
+.findings li { display: grid; grid-template-columns: auto 1fr; column-gap: .6rem; row-gap: .1rem; align-items: baseline; }
+.findings strong { font-weight: 600; }
+.finding-text { grid-column: 1 / -1; }
+.badge { font-family: var(--plate); font-size: .72rem; letter-spacing: .06em; padding: .15rem .55rem; border-radius: 999px; border: 1px solid var(--brass); color: #fff; white-space: nowrap; background: var(--bronze); }
+.badge.move-advanced, .badge.align-towards { background: #3f6b3c; }
+.badge.move-held, .badge.align-untouched { background: #6d6252; }
+.badge.move-slipped, .badge.align-away { background: #8a3b2a; }
+.notes { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: .35rem .8rem; }
+.notes dt { font-family: var(--plate); letter-spacing: .05em; font-size: .85rem; color: var(--mahogany); padding-top: .1rem; }
+.notes dd { margin: 0; }
+.carry { padding: .8rem 1rem; border-left: 5px solid var(--amber); background: rgba(255,252,240,.6); border-radius: 0 8px 8px 0; font-size: 1.1rem; font-style: italic; }
+.reading-actions { display: flex; flex-wrap: wrap; gap: .7rem; justify-content: center; margin-top: 1.4rem; }
+.reading-foot { margin-top: 1rem; font-size: .78rem; color: var(--ink-soft); text-align: center; }
+.reading-text .notice { font-style: normal; }
+.turning { text-align: center; padding: 1.2rem 0 .6rem; font-style: italic; }
+.turning img { width: 62px; height: auto; animation: turn 1.6s var(--spring) infinite; }
+@keyframes turn { 0% { rotate: 0deg; } 45% { rotate: 95deg; } 60% { rotate: 85deg; } 100% { rotate: 0deg; } }
+
+.link-btn { border: 0; background: none; padding: .2rem .1rem; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.link-btn:hover { color: var(--brass-light); }
+.cover-sample { margin-top: 1.2rem; text-align: center; }
+.sample-banner { margin: .2rem 0 .5rem; padding: .45rem .8rem; border-radius: 8px; border: 1.5px dashed var(--brass); color: #e9dcbb; background: rgba(78,122,110,.28); font-size: .9rem; text-align: center; }
+.sample-banner .link-btn { color: var(--brass-light); font-weight: 600; }
+.sound-toggle[aria-pressed="false"] { opacity: .7; }
+.privacy { max-width: min(30rem, 92vw); padding: 1.4rem 1.5rem; border-radius: 10px; border: 2px solid var(--brass); background: var(--parchment); color: var(--ink); box-shadow: 0 0 0 4px #1a100b, 0 20px 50px rgba(0,0,0,.6); }
+.privacy::backdrop { background: rgba(12,7,5,.7); }
+.privacy h2 { font-family: var(--plate); font-size: 1.15rem; margin-bottom: .6rem; }
+.privacy p { margin-bottom: .8rem; }
+
 /* ---------- PHONE ---------- */
 @media (max-width: 820px) {
   body { font-size: 16px; }
@@ -256,7 +290,9 @@ textarea:focus, input[type="text"]:focus, select:focus { outline: 3px solid var(
 
   .view-journal { padding-bottom: 7.6rem; }
   .masthead-title { font-size: .8rem; letter-spacing: .04em; }
-  .masthead-reader { font-size: .7rem; min-width: 0; max-width: 5.5rem; line-height: 1.2; }
+  .masthead-reader { display: none; }
+  .masthead { gap: .4rem; }
+  .headline { font-size: 1.12rem; }
   .masthead-title span { display: none; }
   .rail-top { margin-right: 0; padding-top: 68px; }
   .pipe { top: 64px; }
