@@ -1,4 +1,4 @@
-// All the Me That I Was: 2026 - v 00.04-a
+// All the Me That I Was: 2026 - v 00.05-a
 // The alignment reading. One model call through Netlify AI Gateway sets the year a
 // person lived beside the dreams they hold, and reports honestly how well they align.
 // Nothing is stored and request bodies are never logged.
@@ -37,7 +37,7 @@ Rules you must keep:
 - A dream is "towards" if something in this year's entries moved the person closer to it, "away" if the year moved them further from it, "untouched" if nothing in the year bears on it.
 - If the entries are too thin to support an honest reading, set thin to true and say so in the headline.
 - Write to the person as "you". Plain words. Australian spelling. No headings, no lists, no markdown inside any field.
-- Keep the whole reading under 330 words.`;
+- Keep the whole reading under 330 words, however much the person wrote.`;
 
 const TOOL = {
   name: "deliver_reading",
@@ -92,7 +92,7 @@ function tidy(input: any) {
     if (!a) continue;
     const entry = {
       jan: { dial: dial(a.jan?.dial), line: clip(a.jan?.line, 300) },
-      year: clip(a.year?.text, 300),
+      year: clip(a.year?.text, 1500),
       dec: { dial: dial(a.dec?.dial), line: clip(a.dec?.line, 300) },
     };
     if (entry.jan.dial || entry.jan.line || entry.year || entry.dec.dial || entry.dec.line) areas[id] = entry;
@@ -136,7 +136,7 @@ export default async (req: Request, context: Context) => {
     reader = new URL(req.url).searchParams.get("reader") === "cartographer" ? "cartographer" : "timekeeper";
   } else {
     const raw = await req.text();
-    if (raw.length > 12000) return Response.json({ ok: false, error: "The journal is too long to read in one sitting." }, { status: 413 });
+    if (raw.length > 24000) return Response.json({ ok: false, error: "The journal is too long to read in one sitting." }, { status: 413 });
     try { input = JSON.parse(raw); } catch { return Response.json({ ok: false, error: "The journal arrived garbled." }, { status: 400 }); }
     reader = input?.reader === "cartographer" ? "cartographer" : "timekeeper";
   }

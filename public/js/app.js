@@ -1,13 +1,14 @@
-// All the Me That I Was: 2026 - v 00.04-a
+// All the Me That I Was: 2026 - v 00.05-a
 // The journal: cover, two rails, six pages, the reading. Entries are saved in this browser only.
 import { play, soundOn, setSound } from './sound.js';
 import { SAMPLE_YEAR } from './sample.js';
 
-const VERSION = 'v 00.04-a';
+const VERSION = 'v 00.05-a';
 const CONSENT_KEY = 'themethatiwas-notice';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
 const MAX_CHARS = 300;
+const MAX_YEAR_CHARS = 1500;
 
 const AREAS = [
   { id: 'mind', name: 'Mind & Spirit', short: 'Mind', covers: 'Thoughts, reflection, ideas, reading and learning' },
@@ -55,8 +56,17 @@ function save() {
   if (data.sample) return; // the sample is never written to storage
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(own)); } catch (e) { /* ignore */ }
+    let kept = true;
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(own)); } catch (e) { kept = false; }
+    noteSaved(kept);
   }, 250);
+}
+function noteSaved(kept) {
+  const time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const text = kept ? `Saved in this browser at ${time}` : 'This browser will not keep entries. Save to a file from the drawer.';
+  for (const id of ['save-note', 'drawer-saved']) { const n = document.getElementById(id); if (n) n.textContent = text; }
+  const note = document.getElementById('save-note');
+  if (note) { note.classList.remove('pulse'); void note.offsetWidth; note.classList.add('pulse'); }
 }
 function areaData(id) {
   if (!data.areas[id]) data.areas[id] = { jan: { dial: 0, line: '' }, year: { text: '' }, dec: { dial: 0, line: '' } };
@@ -239,13 +249,43 @@ function dial(legend, value, onChange) {
       studs, el('span', { class: 'dial-end', text: '1 is low ebb, 5 is full steam' })));
 }
 function textField(labelText, value, placeholder, onInput, multiline) {
-  const counter = el('span', { class: 'counter', text: `${value.length} / ${MAX_CHARS}` });
+  const max = multiline ? MAX_YEAR_CHARS : MAX_CHARS;
+  const counter = el('span', { class: 'counter', text: `${value.length} / ${max}` });
+  const grow = (box) => { if (multiline) { box.style.height = 'auto'; box.style.height = Math.max(box.scrollHeight + 2, 120) + 'px'; } };
   const input = el(multiline ? 'textarea' : 'input', {
-    type: multiline ? null : 'text', maxlength: MAX_CHARS, placeholder,
-    oninput: (e) => { onInput(e.target.value); counter.textContent = `${e.target.value.length} / ${MAX_CHARS}`; save(); refreshTicksSoon(); },
+    type: multiline ? null : 'text', maxlength: max, placeholder,
+    oninput: (e) => { onInput(e.target.value); counter.textContent = `${e.target.value.length} / ${max}`; grow(e.target); save(); refreshTicksSoon(); },
   });
   input.value = value;
+  if (multiline) requestAnimationFrame(() => grow(input));
   return el('label', { class: 'field-label' }, labelText, counter, input);
+}
+
+const TOPICS = {
+  mind: ['Reading', 'Reflection', 'Faith or spirit', 'Ideas', 'Learning'],
+  body: ['Health', 'Fitness', 'Sleep', 'Food', 'Energy'],
+  kin: ['Partner', 'Children', 'Parents', 'Friends', 'Community'],
+  hearth: ['Home', 'Garden', 'Place', 'Household', 'Rest'],
+  craft: ['Work', 'Projects', 'Skills', 'Interests', 'Recognition'],
+};
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+// a closed drawer of shortcuts for people who would rather tap than face a blank box
+function promptDrawer(area, box) {
+  const insert = (starter) => {
+    play('tap');
+    const room = MAX_YEAR_CHARS - box.value.length;
+    const text = (box.value && !box.value.endsWith('\n') ? '\n' : '') + starter;
+    if (text.length > room) { play('refuse'); return; }
+    box.value += text;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    box.focus(); box.setSelectionRange(box.value.length, box.value.length);
+  };
+  const chip = (label, starter) => el('button', { type: 'button', class: 'chip-btn', onclick: () => insert(starter) }, label);
+  return el('details', { class: 'prompts' },
+    el('summary', { text: 'Prompts and shortcuts' }),
+    el('p', { class: 'prompts-hint', text: 'Tap one to start a line, then finish it in your own words.' }),
+    el('div', { class: 'chip-row', role: 'group', 'aria-label': 'Topics' }, TOPICS[area.id].map((t) => chip(t, `${t}: `))),
+    el('div', { class: 'chip-row months', role: 'group', 'aria-label': 'Pin a month' }, MONTHS.map((m) => chip(m.slice(0, 3), `In ${m}, `))));
 }
 let tickTimer;
 function refreshTicksSoon() {
@@ -273,7 +313,8 @@ function lifePanel(area) {
     wrap.append(
       el('h2', { class: 'stop-heading', text: 'The Year: what happened' }),
       el('p', { class: 'prompt', text: 'What did you ship, read, learn or live through here? A few honest lines will do.' }),
-      textField('What happened', d.year.text, 'The moments that mattered, in your own words.', (v) => { d.year.text = v; }, true));
+      textField('What happened', d.year.text, 'The moments that mattered, in your own words. Write as much as you like.', (v) => { d.year.text = v; }, true));
+    wrap.append(promptDrawer(area, wrap.querySelector('textarea')));
   } else {
     wrap.append(
       el('h2', { class: 'stop-heading', text: 'December: where I am now' }),
@@ -439,7 +480,7 @@ function renderReading(r, fresh) {
   out.replaceChildren(...kids);
 }
 
-// ---------- sound control and privacy note ----------
+// ---------- the drawer: save, load, settings, about ----------
 function paintSound() {
   document.querySelectorAll('.sound-toggle').forEach((b) => {
     b.setAttribute('aria-pressed', String(soundOn()));
@@ -448,9 +489,71 @@ function paintSound() {
 }
 document.querySelectorAll('.sound-toggle').forEach((b) => b.addEventListener('click', () => { setSound(!soundOn()); paintSound(); }));
 paintSound();
-$('privacy-text').textContent = NOTICE;
+document.querySelectorAll('.privacy-text').forEach((n) => { n.textContent = NOTICE; });
 $('open-privacy').addEventListener('click', () => { play('tap'); $('privacy').showModal(); });
 $('page').addEventListener('click', (e) => { if (e.target.closest('.chips label')) play('tap'); });
+
+const drawer = $('drawer');
+function paintDrawer() {
+  $('drawer-sample').hidden = !data.sample;
+  drawer.querySelectorAll('[data-pick-reader]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pickReader === data.reader)));
+}
+document.querySelectorAll('.open-drawer').forEach((b) => b.addEventListener('click', () => { play('clunk'); paintDrawer(); drawer.showModal(); }));
+drawer.addEventListener('click', (e) => { if (e.target === drawer) drawer.close(); });
+drawer.querySelectorAll('[data-pick-reader]').forEach((b) => b.addEventListener('click', () => {
+  play('tick', 3);
+  data.reader = b.dataset.pickReader; save(); paintDrawer(); readerLabel();
+  if (!views.reading.hidden) { drawer.close(); openReading(); }
+}));
+
+$('save-file').addEventListener('click', () => {
+  play('key');
+  const snapshot = { app: 'All the Me That I Was', format: 1, version: VERSION, year: data.year, savedAt: new Date().toISOString(),
+    reader: data.reader, areas: data.areas, dreams: data.dreams, readings: data.readings || {} };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' }));
+  const a = el('a', { href: url, download: `all-the-me-that-i-was-${data.year}.json` });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  $('drawer-note').textContent = 'A copy of your year has been saved to a file. Keep it somewhere safe.';
+});
+$('load-file').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    if (file.size > 200000) throw new Error('too large');
+    const got = JSON.parse(await file.text());
+    if (got.app !== 'All the Me That I Was' || typeof got.areas !== 'object' || !Array.isArray(got.dreams)) throw new Error('not a journal');
+    if ((Object.keys(own.areas).length || own.dreams.length) && !confirm('Loading this file will replace what is in the journal now. Go ahead?')) return;
+    const clean = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+    const dial5 = (v) => (Number.isInteger(v) && v >= 1 && v <= 5 ? v : 0);
+    own.areas = {};
+    for (const a of LIFE_AREAS) {
+      const s = got.areas[a.id];
+      if (s) own.areas[a.id] = { jan: { dial: dial5(s.jan?.dial), line: clean(s.jan?.line, MAX_CHARS) }, year: { text: clean(s.year?.text, MAX_YEAR_CHARS) }, dec: { dial: dial5(s.dec?.dial), line: clean(s.dec?.line, MAX_CHARS) } };
+    }
+    own.dreams = got.dreams.slice(0, MAX_DREAMS).filter((d) => d && typeof d.text === 'string' && d.text.trim()).map((d) => ({
+      kind: KINDS.some((k) => k.id === d.kind) ? d.kind : 'do', horizon: DREAM_STOPS.some((s) => s.id === d.horizon) ? d.horizon : 'someday',
+      area: LIFE_AREAS.some((a) => a.id === d.area) ? d.area : null, text: d.text.slice(0, 140) }));
+    own.readings = {};
+    own.reader = READERS[got.reader] ? got.reader : own.reader || 'timekeeper';
+    data = own; save(); play('arrive');
+    drawer.close(); current = { area: 'mind', stop: 0 }; openJournal();
+  } catch (err) {
+    play('refuse');
+    $('drawer-note').textContent = 'That file is not a journal saved from this app, so nothing was changed.';
+  }
+});
+$('erase-all').addEventListener('click', () => {
+  if (!confirm('Erase everything in your journal from this browser? This cannot be undone.')) return;
+  play('refuse');
+  own.areas = {}; own.dreams = []; own.readings = {};
+  data = own; save();
+  try { localStorage.removeItem(CONSENT_KEY); } catch (e) { /* ignore */ }
+  drawer.close(); current = { area: 'mind', stop: 0 }; openJournal();
+});
+$('drawer-leave-sample').addEventListener('click', () => { drawer.close(); show('cover'); });
+$('drawer-version').textContent = VERSION;
 
 function celestialWeb() {
   const NS = 'http://www.w3.org/2000/svg';
