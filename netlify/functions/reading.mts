@@ -7,6 +7,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { SAMPLE_YEAR } from "../../public/js/sample.js";
 
 const MODEL = "claude-sonnet-5-5";
+const FALLBACK_MODEL = "claude-haiku-4-5";
 const AREA_NAMES: Record<string, string> = {
   mind: "Mind & Spirit",
   body: "Body & Vitality",
@@ -150,15 +151,22 @@ export default async (req: Request, context: Context) => {
 
   try {
     const anthropic = new Anthropic(); // credentials injected by Netlify AI Gateway
-    const message = await anthropic.messages.create({
-      model: MODEL,
-      max_tokens: 1400,
-      system: `${VOICES[reader]}\n\n${RULES}`,
-      tools: [TOOL],
-      tool_choice: { type: "tool", name: TOOL.name },
-      messages: [{ role: "user", content: describe(year) }],
-    });
-    const block = message.content.find((b) => b.type === "tool_use");
+    const ask = (model: string, forced: boolean) =>
+      anthropic.messages.create({
+        model,
+        max_tokens: 1600,
+        system: `${VOICES[reader]}\n\n${RULES}\n\nDeliver the reading by calling the deliver_reading tool exactly once. Write nothing outside the tool call.`,
+        tools: [TOOL],
+        // The main model does not accept a forced tool choice, so it is asked; the fallback model is forced.
+        tool_choice: forced ? { type: "tool", name: TOOL.name } : { type: "auto" },
+        messages: [{ role: "user", content: describe(year) }],
+      });
+    let message = await ask(MODEL, false);
+    let block = message.content.find((b) => b.type === "tool_use");
+    if (!block) {
+      message = await ask(FALLBACK_MODEL, true);
+      block = message.content.find((b) => b.type === "tool_use");
+    }
     if (!block || block.type !== "tool_use") throw new Error("no reading returned");
     const r: any = block.input;
     const reading = {
