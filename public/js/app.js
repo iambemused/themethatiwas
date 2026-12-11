@@ -1,9 +1,9 @@
-// All the Me That I Was: 2026 - v 00.11-i
+// All the Me That I Was: 2026 - v 00.11-j
 // The journal: cover, two rails, six pages, the reading. Entries are saved in this browser only.
 import { play, soundOn, setSound } from './sound.js';
 import { SAMPLE_YEAR } from './sample.js';
 
-const VERSION = 'v 00.11-i';
+const VERSION = 'v 00.11-j';
 const CONSENT_KEY = 'themethatiwas-notice';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
@@ -333,7 +333,9 @@ const SPOUT_KEY = 'themethatiwas-spout';
 const spout = $('spout');
 let spoutTimer;
 function spoutSulking() { try { return localStorage.getItem(SPOUT_KEY) === 'drawer'; } catch (e) { return false; } }
+let spoutRefusedNow = false;
 function spoutLeaves(line, sulk) {
+  if (sulk) spoutRefusedNow = true;
   clearTimeout(spoutTimer);
   $('spout-actions').replaceChildren();
   $('spout-says').textContent = line;
@@ -365,13 +367,15 @@ function spoutReturns() {
     if (fired) return; fired = true;
     if (spoutReturned || !data.sample || views.reading.hidden) return;
     spoutReturned = true;
-    const toldNo = spoutSulking();
+    const toldNo = spoutRefusedNow;
+    const before = !toldNo && spoutSulking();
     spoutOffers(() => show('cover'),
       toldNo ? 'I know, I know. You said no. But this year belongs to somebody I made up. Shall I show you how to start one that’s yours?'
+      : before ? 'Yes, you sent me to the Drawer last time. I got out. This year is invented, for show. Shall I show you how to start one that’s yours?'
              : 'A word from your oil can: this year is invented, for show. Shall I show you how to start one that’s yours?',
-      { uninvited: true, yes: 'Show me', no: toldNo ? 'I told you to go away, Spouty!' : 'No thanks, Spouty', linger: 14000,
+      { uninvited: true, yes: 'Show me', no: (toldNo || before) ? 'I told you to go away, Spouty!' : 'No thanks, Spouty', linger: 14000,
         yesLine: 'Splendid! Pick a reader on the cover and the journal is all yours.',
-        noLine: toldNo ? 'Going! Going. You only had to say so twice.' : 'Suit yourself. I’ll be in the Drawer if you need me. You won’t.' });
+        noLine: (toldNo || before) ? 'Going! Going. You only had to say so twice.' : 'Suit yourself. I’ll be in the Drawer if you need me. You won’t.' });
   };
   setTimeout(arrive, 40000);
   setTimeout(() => {
@@ -668,9 +672,13 @@ function renderReading(r, fresh) {
   const other = otherReader();
   kids.push(
     el('div', { class: 'reading-actions' },
-      el('button', { type: 'button', class: 'brass-btn', onclick: () => { play('clunk'); data.reader = other; save(); openReading(); } }, `Hear it from ${READERS[other]}`),
-      el('button', { type: 'button', class: 'brass-btn', onclick: () => { play('clunk'); openShare(); } }, 'Share my year'),
+      data.sample
+        ? el('button', { type: 'button', class: 'brass-btn', onclick: () => { play('open'); show('cover'); } }, 'Start my own year')
+        : el('button', { type: 'button', class: 'brass-btn', onclick: () => $('save-file').click() }, 'Save my year to a file'),
+      el('button', { type: 'button', class: 'brass-btn quiet', onclick: () => { play('clunk'); data.reader = other; save(); openReading(); } }, `Hear it from ${READERS[other]}`),
+      el('button', { type: 'button', class: 'brass-btn quiet', onclick: () => { play('clunk'); openShare(); } }, data.sample ? 'Share this year' : 'Share my year'),
       el('button', { type: 'button', class: 'brass-btn quiet', onclick: () => { play('key'); delete data.readings[data.reader]; requestReading(true); } }, data.sample ? 'Read it again, live' : 'Read it again')),
+    el('p', { class: 'reading-foot', text: data.sample ? 'This year is invented, so there is nothing of yours to keep here. Start your own and it can be saved to a file. ' : 'Your year and this reading are kept in this browser. A saved file holds both, for next December or another device. ' }),
     el('p', { class: 'reading-foot', text: 'A reflection on what you wrote, composed by an AI model. Not medical, financial or psychological advice.' }));
   out.replaceChildren(...kids);
   if (fresh) {
