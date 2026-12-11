@@ -1,4 +1,4 @@
-/* All the Me That I Was: 2026 - v 00.02-a */
+/* All the Me That I Was: 2026 - v 00.03-a */
 :root {
   --leather: #231712;
   --leather-deep: #150d0a;
@@ -225,6 +225,12 @@ textarea:focus, input[type="text"]:focus, select:focus { outline: 3px solid var(
 .reading-page h1 { font-family: var(--plate); letter-spacing: .05em; font-size: 1.5rem; text-align: center; position: relative; z-index: 1; }
 .web-wrap { position: relative; z-index: 1; width: min(26rem, 100%); margin: .6rem auto 0; }
 .web-wrap svg { display: block; width: 100%; height: auto; }
+.web-link { cursor: pointer; outline: none; }
+.web-link .web-stud { transition: r .2s, filter .2s; }
+.web-link:hover .web-stud, .web-link:focus-visible .web-stud { filter: drop-shadow(0 0 5px #F5A623) brightness(1.15); }
+.web-link:hover .web-label, .web-link:focus-visible .web-label { fill: #8a5a08; text-decoration: underline; }
+.web-link:focus-visible .web-label { font-weight: 700; }
+.web-hint { position: relative; z-index: 1; text-align: center; font-size: .82rem; font-style: italic; color: var(--ink-soft); margin-top: .15rem; }
 .web-legend { position: relative; z-index: 1; text-align: center; font-size: .88rem; color: var(--ink-soft); }
 .swatch { display: inline-block; width: 1.4rem; height: .55rem; border-radius: 2px; margin: 0 .3rem 0 .8rem; vertical-align: middle; }
 .swatch.jan { background: var(--verdigris); }

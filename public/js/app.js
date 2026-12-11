@@ -1,7 +1,7 @@
-// All the Me That I Was: 2026 - v 00.02-a
+// All the Me That I Was: 2026 - v 00.03-a
 // Journal shell: cover, two rails, six pages, saved in this browser only.
 
-const VERSION = 'v 00.02-a';
+const VERSION = 'v 00.03-a';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
 const MAX_CHARS = 300;
@@ -357,11 +357,25 @@ function celestialWeb() {
   for (let ring = 1; ring <= 5; ring++) {
     svg.append(s('polygon', { points: LIFE_AREAS.map((_, i) => pt(i, ring).join(',')).join(' '), fill: 'none', stroke: '#7D5A38', 'stroke-width': ring === 5 ? 1.6 : 0.7, opacity: ring === 5 ? 0.9 : 0.5 }));
   }
+  const openArea = (id) => { show('journal'); go(id, 0); };
+  const linkTo = (id, label, ...kids) => {
+    const g = s('g', { class: 'web-link', role: 'link', tabindex: 0, 'aria-label': `Open the ${label} page` });
+    g.append(s('title', {}, `Open ${label}`), ...kids);
+    g.addEventListener('click', () => openArea(id));
+    g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openArea(id); } });
+    return g;
+  };
+  const links = [];
   LIFE_AREAS.forEach((a, i) => {
     const [x, y] = pt(i, 5);
     svg.append(s('line', { x1: c, y1: c, x2: x, y2: y, stroke: '#7D5A38', 'stroke-width': 0.8, opacity: 0.6 }));
-    const [lx, ly] = pt(i, 6.15);
-    svg.append(s('text', { x: lx, y: ly, 'text-anchor': 'middle', 'dominant-baseline': 'middle', 'font-size': 12.5, fill: '#3B2318', 'font-family': 'Copperplate, Palatino Linotype, Georgia, serif' }, a.short));
+    const [lx, ly] = pt(i, 6.2);
+    const [hx, hy] = pt(i, 5.75);
+    links.push(linkTo(a.id, a.name,
+      s('circle', { cx: hx, cy: hy, r: 30, fill: 'transparent' }),
+      s('circle', { class: 'web-stud', cx: x, cy: y, r: 7.5, fill: '#C59B48', stroke: '#4f3a1c', 'stroke-width': 1.5 }),
+      s('circle', { cx: x - 2, cy: y - 2, r: 2.2, fill: '#fff3c4', opacity: 0.85 }),
+      s('text', { class: 'web-label', x: lx, y: ly, 'text-anchor': 'middle', 'dominant-baseline': 'middle', 'font-size': 13, fill: '#3B2318', 'font-family': 'Copperplate, Palatino Linotype, Georgia, serif' }, a.short)));
   });
   const shape = (key, stroke, fill) => {
     const vals = LIFE_AREAS.map((a) => data.areas[a.id]?.[key]?.dial || 0);
@@ -371,7 +385,11 @@ function celestialWeb() {
   };
   shape('jan', '#4E7A6E', 'rgba(78,122,110,.28)');
   shape('dec', '#D98A0B', 'rgba(245,166,35,.30)');
-  svg.append(s('circle', { cx: c, cy: c, r: 7, fill: '#C59B48', stroke: '#4f3a1c', 'stroke-width': 1.5 }));
+  const hub = linkTo('dreams', 'Dreams & Horizons',
+    s('circle', { cx: c, cy: c, r: 22, fill: 'transparent' }),
+    s('circle', { class: 'web-stud', cx: c, cy: c, r: 13, fill: '#33544b', stroke: '#C59B48', 'stroke-width': 2.5 }),
+    s('path', { d: 'M0,-10 L2.6,-2.6 L10,0 L2.6,2.6 L0,10 L-2.6,2.6 L-10,0 L-2.6,-2.6 Z', transform: `translate(${c} ${c})`, fill: '#F5A623', stroke: '#4f3a1c', 'stroke-width': 0.6 }));
+  svg.append(...links, hub);
   const any = LIFE_AREAS.filter((a) => (data.areas[a.id]?.jan?.dial || 0) > 0 || (data.areas[a.id]?.dec?.dial || 0) > 0).length;
   if (any < 3) svg.append(s('text', { x: c, y: 342, 'text-anchor': 'middle', 'font-size': 12, fill: '#4a3f33', 'font-style': 'italic' }, 'Set the dials in three areas to draw the web.'));
   return svg;

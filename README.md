@@ -6,4 +6,4 @@ An entry for Netlify Unwrapped (December 2026), Track 2, Year in review theme, b
 
 - New app: repository created 11 December 2026.
 - Live at https://themethatiwas.netlify.app
-- Version: v 00.02-a (journal shell: cover, two rails, six pages, celestial web)
+- Version: v 00.03-a (journal shell; celestial web points open their pages)
