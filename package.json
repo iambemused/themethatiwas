@@ -1,0 +1,11 @@
+{
+  "name": "themethatiwas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "All the Me That I Was: 2026. A year in review by the selves you lived as. Netlify Unwrapped entry.",
+  "dependencies": {
+    "@anthropic-ai/sdk": "latest",
+    "@netlify/functions": "latest"
+  }
+}

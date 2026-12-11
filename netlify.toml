@@ -1,0 +1,6 @@
+# All the Me That I Was: 2026 - v 00.01-a
+[build]
+  publish = "public"
+
+[functions]
+  node_bundler = "esbuild"
