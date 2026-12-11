@@ -6,5 +6,5 @@ An entry for Netlify Unwrapped (December 2026), Track 2, Year in review theme, b
 
 - New app: repository created 11 December 2026.
 - Live at https://themethatiwas.netlify.app
-- Version: v 00.10-a (daily ceiling on AI calls; tighter visitor limits; readings on the faster model)
+- Version: v 00.11-a (the reader names your year, the other reader leans in unasked, a sealed wager for next year)
 - Source is public so the judges can read how the AI Gateway is used.

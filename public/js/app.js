@@ -1,9 +1,9 @@
-// All the Me That I Was: 2026 - v 00.10-a
+// All the Me That I Was: 2026 - v 00.11-a
 // The journal: cover, two rails, six pages, the reading. Entries are saved in this browser only.
 import { play, soundOn, setSound } from './sound.js';
 import { SAMPLE_YEAR } from './sample.js';
 
-const VERSION = 'v 00.10-a';
+const VERSION = 'v 00.11-a';
 const CONSENT_KEY = 'themethatiwas-notice';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
@@ -110,6 +110,8 @@ function show(name) {
   if (name === 'cover') {
     const started = Object.keys(own.areas).some((id) => { const a = own.areas[id]; return a.jan.dial || a.jan.line || a.year.text || a.dec.dial || a.dec.line; }) || own.dreams.length > 0;
     $('cover-continue').hidden = !(started && own.reader);
+    const named = own.readings?.[own.reader]?.reading?.title || Object.values(own.readings || {})[0]?.reading?.title;
+    $('cover-named').textContent = started && named ? named : '';
     $('choose-title').textContent = started && own.reader ? 'Or choose a reader afresh' : 'Who shall read your year?';
   }
 }
@@ -352,6 +354,10 @@ function askBox(areaId, stopId) {
     say(NOTICE, 'notice');
     extra.replaceChildren(el('button', { type: 'button', class: 'brass-btn small', onclick: () => { try { localStorage.setItem(CONSENT_KEY, 'yes'); } catch (e) { /* ignore */ } run(); } }, 'I understand. Ask me'));
   });
+  setTimeout(() => {
+    const box = bubble.closest('section')?.querySelector('textarea, input[type="text"]');
+    if (bubble.isConnected && !bubble.classList.contains('has') && box && !box.value) { bubble.closest('.ask').classList.add('nudge'); say(`A blank page? ${name} has a question for you, if you want one.`, 'thinking'); }
+  }, 14000);
   return el('div', { class: 'ask' },
     el('img', { class: 'ask-portrait', src: `assets/portrait-${who}.webp`, alt: '', width: 52, height: 52 }),
     el('div', { class: 'ask-body' }, bubble, el('div', { class: 'ask-actions' }, btn, extra)));
@@ -532,7 +538,17 @@ async function requestReading(live) {
 function renderReading(r, fresh) {
   if (fresh) play('arrive');
   const out = $('reading-text');
-  const kids = [el('p', { class: 'headline', text: r.headline })];
+  const kids = [];
+  if (r.title) kids.push(el('p', { class: 'year-title' }, el('span', { text: r.title })));
+  kids.push(el('p', { class: 'headline', text: r.headline }));
+  // the other reader leans in a moment later, unasked
+  const aside = r.aside ? el('aside', { class: 'lean-in', hidden: true },
+    el('img', { src: `assets/portrait-${otherReader()}.webp`, alt: '', width: 44, height: 44 }),
+    el('p', {}, el('strong', { text: `${READERS[otherReader()].replace(/^the/, 'The')} leans in: ` }), r.aside)) : null;
+  if (aside) {
+    kids.push(aside);
+    setTimeout(() => { if (aside.isConnected) { aside.hidden = false; if (fresh) play('tick', 5); } }, fresh ? 3200 : 900);
+  }
   if (r.areas.length) {
     kids.push(el('h2', { text: 'The year, area by area' }),
       el('ul', { class: 'findings' }, r.areas.map((a) => {
@@ -559,6 +575,10 @@ function renderReading(r, fresh) {
       el('dl', { class: 'notes' }, notes.flatMap(([k, t]) => [el('dt', { text: k }), el('dd', { text: t })])));
   }
   if (r.carry) kids.push(el('h2', { text: 'To carry into next year' }), el('p', { class: 'carry', text: r.carry }));
+  if (r.wager) kids.push(el('div', { class: 'wager' },
+    el('span', { class: 'seal', 'aria-hidden': 'true', text: String(data.year + 1) }),
+    el('div', {}, el('h2', { text: `${READERS[data.reader || 'timekeeper'].replace(/^the/, 'The')}\u2019s wager for ${data.year + 1}` }), el('p', { text: r.wager }),
+      el('p', { class: 'wager-note', text: 'It is sealed into your journal. Save your year to a file and open it next December to see who was right.' }))));
   const other = otherReader();
   kids.push(
     el('div', { class: 'reading-actions' },
@@ -582,7 +602,7 @@ function openShare() {
   if (!saved) return;
   const r = saved.reading;
   // health stays off the card unless the person ticks it
-  sharePicks = { headline: true, carry: Boolean(r.carry), whole: false, areas: {}, dreams: {} };
+  sharePicks = { headline: true, carry: Boolean(r.carry), wager: Boolean(r.wager), whole: false, areas: {}, dreams: {} };
   for (const a of r.areas) sharePicks.areas[a.id] = a.id !== 'body';
   for (const d of r.dreams) sharePicks.dreams[d.number] = data.dreams[d.number - 1]?.area !== 'body';
   const box = (label, get, set, note) => el('label', { class: 'pick-row' },
@@ -598,7 +618,8 @@ function openShare() {
     r.dreams.map((d) => box(data.dreams[d.number - 1]?.text || `Dream ${d.number}`, () => sharePicks.dreams[d.number], (v) => { sharePicks.dreams[d.number] = v; })),
     el('h3', { text: 'And' }),
     (r.fed || r.starved || r.unspoken) ? box('Across the whole', () => sharePicks.whole, (v) => { sharePicks.whole = v; }, 'What fed what, what was starved, what went unspoken. It may mention any area.') : null,
-    r.carry ? box('The question to carry forward', () => sharePicks.carry, (v) => { sharePicks.carry = v; }) : null].flat().filter(Boolean));
+    r.carry ? box('The question to carry forward', () => sharePicks.carry, (v) => { sharePicks.carry = v; }) : null,
+    r.wager ? box(`The wager for ${data.year + 1}`, () => sharePicks.wager, (v) => { sharePicks.wager = v; }) : null].flat().filter(Boolean));
   paintCard(r);
   show('share');
 }
@@ -617,6 +638,7 @@ function paintCard(r) {
     el('p', { class: 'card-kicker', text: 'All the Me That I Was' }),
     el('h2', { class: 'card-title', text: `How my ${data.year} panned out` }),
     el('p', { class: 'card-reader', text: `As read by ${who}` })];
+  if (sharePicks.headline && r.title) kids.push(el('p', { class: 'year-title' }, el('span', { text: r.title })));
   if (sharePicks.headline) kids.push(el('p', { class: 'headline', text: r.headline }));
   if (shown.length >= 3) kids.push(el('div', { class: 'web-wrap card-web' }, celestialWeb({ areas: shown, links: false })),
     el('p', { class: 'web-legend' }, el('span', { class: 'swatch jan' }), ' January ', el('span', { class: 'swatch dec' }), ' December'));
@@ -632,18 +654,21 @@ function paintCard(r) {
   })));
   if (notes.length) kids.push(el('dl', { class: 'notes' }, notes.flatMap(([k, t]) => [el('dt', { text: k }), el('dd', { text: t })])));
   if (sharePicks.carry && r.carry) kids.push(el('p', { class: 'carry', text: r.carry }));
+  if (sharePicks.wager && r.wager) kids.push(el('div', { class: 'wager' }, el('span', { class: 'seal', 'aria-hidden': 'true', text: String(data.year + 1) }),
+    el('div', {}, el('h3', { text: `The wager for ${data.year + 1}` }), el('p', { text: r.wager }))));
   kids.push(el('p', { class: 'card-foot', text: 'A reading composed by an AI model from my own journal · themethatiwas.netlify.app' }));
   $('share-card').replaceChildren(...kids);
 }
 function cardText(r) {
   const { areas, dreams, notes } = cardParts(r);
   const lines = [`How my ${data.year} panned out`, `As read by ${READERS[data.reader] || 'the Timekeeper'}`, ''];
-  if (sharePicks.headline) lines.push(r.headline, '');
+  if (sharePicks.headline) lines.push(...(r.title ? [`\u201C${r.title}\u201D`] : []), r.headline, '');
   for (const a of areas) lines.push(`${AREAS.find((x) => x.id === a.id)?.name || a.id} (${(MOVES[a.movement] || MOVES.unclear)[1].toLowerCase()}): ${a.reading}`);
   if (dreams.length) lines.push('', 'My dreams, beside the year:');
   for (const d of dreams) lines.push(`- ${data.dreams[d.number - 1]?.text || 'Dream ' + d.number} (${(ALIGNS[d.alignment] || ALIGNS.untouched)[1].toLowerCase()}): ${d.evidence}`);
   if (notes.length) lines.push('', ...notes.map(([k, t]) => `${k}: ${t}`));
   if (sharePicks.carry && r.carry) lines.push('', `To carry into next year: ${r.carry}`);
+  if (sharePicks.wager && r.wager) lines.push('', `The wager for ${data.year + 1}: ${r.wager}`);
   lines.push('', 'From All the Me That I Was: themethatiwas.netlify.app');
   return lines.join('\n');
 }
@@ -720,8 +745,12 @@ $('load-file').addEventListener('change', async (e) => {
     own.dreams = got.dreams.slice(0, MAX_DREAMS).filter((d) => d && typeof d.text === 'string' && d.text.trim()).map((d) => ({
       kind: KINDS.some((k) => k.id === d.kind) ? d.kind : 'do', horizon: DREAM_STOPS.some((s) => s.id === d.horizon) ? d.horizon : 'someday',
       area: LIFE_AREAS.some((a) => a.id === d.area) ? d.area : null, text: d.text.slice(0, 140) }));
-    own.readings = {};
     own.reader = READERS[got.reader] ? got.reader : own.reader || 'timekeeper';
+    own.readings = {};
+    for (const who of Object.keys(READERS)) {
+      const kept = got.readings?.[who];
+      if (kept && typeof kept.sig === 'string' && kept.reading && typeof kept.reading.headline === 'string' && Array.isArray(kept.reading.areas) && Array.isArray(kept.reading.dreams)) own.readings[who] = kept;
+    }
     data = own; save(); play('arrive');
     current = { area: 'mind', stop: 0 }; openJournal(); paintDrawer();
     const when = got.savedAt ? new Date(got.savedAt) : null;

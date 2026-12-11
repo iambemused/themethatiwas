@@ -1,4 +1,4 @@
-// All the Me That I Was: 2026 - v 00.10-a
+// All the Me That I Was: 2026 - v 00.11-a
 // The alignment reading. One model call through Netlify AI Gateway sets the year a
 // person lived beside the dreams they hold, and reports honestly how well they align.
 // Nothing is stored and request bodies are never logged.
@@ -48,6 +48,7 @@ const TOOL = {
     type: "object" as const,
     properties: {
       thin: { type: "boolean", description: "True if there was too little written to support a real reading." },
+      title: { type: "string", description: "A title for this year as if it were a book or a chapter, built from something specific the person wrote. Two to seven words, title case, no quotation marks. For example: The Year of the Rented Bench." },
       headline: { type: "string", description: "One sentence naming the theme of the year as a whole." },
       areas: {
         type: "array",
@@ -79,8 +80,10 @@ const TOOL = {
       starved: { type: "string", description: "One sentence: an area that grew at another's expense. Empty string if none is evident." },
       unspoken: { type: "string", description: "One sentence: a theme that runs through the year but appears in no dream. Empty string if none." },
       carry: { type: "string", description: "One question for the person to carry into next year." },
+      wager: { type: "string", description: "Your wager about the person's next year, in your own voice: one or two sentences predicting which of their dreams the coming year will reach and which it will not, judged only on this year's form, ending with a short dare to prove you wrong. Playful, not unkind. It is a prediction, not advice. Empty string if there are no dreams." },
+      aside: { type: "string", description: "One or two sentences spoken by the OTHER reader, who has been reading over your shoulder and sees it differently: they disagree with you about what mattered most this year, or point to something you passed over. Written in the other reader's voice as described, addressed to the person as you. Do not name either reader." },
     },
-    required: ["thin", "headline", "areas", "dreams", "fed", "starved", "unspoken", "carry"],
+    required: ["thin", "title", "headline", "areas", "dreams", "fed", "starved", "unspoken", "carry", "wager", "aside"],
   },
 };
 
@@ -143,7 +146,7 @@ async function compose(year: ReturnType<typeof tidy>, reader: string) {
     anthropic.messages.create({
       model,
       max_tokens: 3000, // room for the model's own working before the reading
-      system: `${VOICES[reader]}\n\n${RULES}\n\nDeliver the reading by calling the deliver_reading tool exactly once. Write nothing outside the tool call.`,
+      system: `${VOICES[reader]}\n\n${RULES}\n\nThe title, the wager and the aside sit outside your word limit. The aside alone is written in the voice of the other reader, who is this: ${VOICES[reader === "timekeeper" ? "cartographer" : "timekeeper"].replace(/Keep the whole reading under \d+ words\./, "")}\n\nDeliver the reading by calling the deliver_reading tool exactly once. Write nothing outside the tool call.`,
       tools: [TOOL],
       // The main model does not accept a forced tool choice, so it is asked; the fallback model is forced.
       tool_choice: forced ? { type: "tool", name: TOOL.name } : { type: "auto" },
@@ -162,6 +165,7 @@ async function compose(year: ReturnType<typeof tidy>, reader: string) {
   const r: any = block.input;
   return {
     thin: Boolean(r.thin),
+    title: clip(r.title, 80).replace(/^["\u201C]+|["\u201D.]+$/g, ""),
     headline: clip(r.headline, 400),
     areas: (Array.isArray(r.areas) ? r.areas : [])
       .filter((a: any) => year.areas[a?.id])
@@ -173,6 +177,8 @@ async function compose(year: ReturnType<typeof tidy>, reader: string) {
     starved: clip(r.starved, 400),
     unspoken: clip(r.unspoken, 400),
     carry: clip(r.carry, 400),
+    wager: clip(r.wager, 420),
+    aside: clip(r.aside, 420),
   };
 }
 
