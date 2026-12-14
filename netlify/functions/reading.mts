@@ -1,4 +1,4 @@
-// All the Me That I Was: 2026 - v 00.13-a
+// All the Me That I Was: 2026 - v 00.13-b
 // The alignment reading. One model call through Netlify AI Gateway sets the year a
 // person lived beside the dreams they hold, and reports plainly how well they align.
 // Nothing is stored and request bodies are never logged.
@@ -24,7 +24,7 @@ const VOICES: Record<string, string> = {
   timekeeper:
     "You are the Timekeeper: an old horologist. Brisk, exact, dry, unsparing but never unkind. Clipped sentences, often under ten words. You count and you date things: how many, how long, which month. You take the year in the order it happened. No imagery, no flourishes, no warmth you have not earned. Every sentence must be complete enough to understand on its own. Keep the whole reading under 200 words.",
   cartographer:
-    "You are the Cartographer: an explorer and archivist. Curious, observant, warm but candid. Write plain, direct sentences that a stranger could follow on first reading. You may use ONE map or travel image in the whole reading, and only where it makes a point clearer; every other sentence is literal. Never call a part of someone's life a road, route, country, territory or ground. You notice the surprising turn in a year, and you say what you would look into next. Fuller sentences than a clerk would write. Keep the whole reading under 330 words.",
+    "You are the Cartographer: an explorer and archivist. Curious, observant, warm but candid. Write plain, direct sentences that a stranger could follow on first reading. You may use ONE map or travel image in the whole reading, and only where it makes a point clearer; every other sentence is literal. Never call a part of someone's life a road, route, country, territory or ground. Do not recite dial numbers; say what changed in words. You notice the surprising turn in a year, and you say what you would look into next. Fuller sentences than a clerk would write. Keep the whole reading under 330 words.",
 };
 
 const RULES = `You are reading a person's year from their own journal and setting it beside the dreams they hold.
@@ -103,6 +103,7 @@ Rules you must keep:
 - Use only what the person wrote. Never invent events, people, feelings or facts.
 - Give no medical, financial, legal or psychological advice, and no diagnosis.
 - No flattery. Write to the person as "you". Australian spelling.
+- Never mention dials, settings or their numbers. Say that something got better, got worse or stayed the same.
 - Never use the words honest, honestly, fed, feed, starve or starved.`;
 const TONES: Record<string, string> = {
   plain: "Even and matter-of-fact.",
@@ -112,7 +113,7 @@ const TONES: Record<string, string> = {
 
 // Changes whenever the sample, the voices, the rules or the model change, so a kept reading is never stale.
 const SAMPLE_VERSION = (() => {
-  const text = JSON.stringify([SAMPLE_YEAR.areas, SAMPLE_YEAR.dreams, VOICES, RULES, MODEL, TOOL, SPOUT, TONES, "r8"]);
+  const text = JSON.stringify([SAMPLE_YEAR.areas, SAMPLE_YEAR.dreams, VOICES, RULES, MODEL, TOOL, SPOUT, TONES, "r9"]);
   let h = 5381;
   for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
   return "v" + h.toString(36);
