@@ -1,6 +1,6 @@
-// All the Me That I Was: 2026 - v 00.12-a
+// All the Me That I Was: 2026 - v 00.12-b
 // The alignment reading. One model call through Netlify AI Gateway sets the year a
-// person lived beside the dreams they hold, and reports honestly how well they align.
+// person lived beside the dreams they hold, and reports plainly how well they align.
 // Nothing is stored and request bodies are never logged.
 import type { Config, Context } from "@netlify/functions";
 import Anthropic from "@anthropic-ai/sdk";
@@ -32,12 +32,13 @@ const RULES = `You are reading a person's year from their own journal and settin
 Rules you must keep:
 - Use only what the person wrote. Never invent events, people, feelings or facts.
 - Quote a few of their own words as evidence, briefly, inside double quotation marks.
-- Be honest. No flattery and no cheerleading. If the year did not touch a dream, say so plainly.
+- Be plain-spoken. No flattery and no cheerleading. If the year did not touch a dream, say so plainly.
 - Give no medical, financial, legal or psychological advice, and no diagnosis. Reflect; do not prescribe.
 - Dial settings run from 1 (low ebb) to 5 (full steam). A dial of 0 means it was not set.
 - An area "advanced" if December is higher than January or the words show clear gain, "slipped" if lower or the words show loss, "held" if much the same, "unclear" if there is too little to tell.
 - A dream is "towards" if something in this year's entries moved the person closer to it, "away" if the year moved them further from it, "untouched" if nothing in the year bears on it.
-- If the entries are too thin to support an honest reading, set thin to true and say so in the headline.
+- Never use the words honest, honestly, fed, feed, starve or starved. Say grew, helped, neglected or crowded out instead.
+- If the entries are too thin to support a fair reading, set thin to true and say so in the headline.
 - Write to the person as "you". Plain words. Australian spelling. No headings, no lists, no markdown inside any field.
 - Keep to your word limit however much the person wrote.`;
 
@@ -76,8 +77,8 @@ const TOOL = {
           required: ["number", "alignment", "evidence"],
         },
       },
-      fed: { type: "string", description: "One sentence: an area that fed another this year. Empty string if none is evident." },
-      starved: { type: "string", description: "One sentence: an area that grew at another's expense. Empty string if none is evident." },
+      fed: { type: "string", description: "One sentence: what grew this year, and which other area helped it grow. Empty string if none is evident." },
+      starved: { type: "string", description: "One sentence: what was neglected this year, and what took its place. Empty string if none is evident." },
       unspoken: { type: "string", description: "One sentence: a theme that runs through the year but appears in no dream. Empty string if none." },
       carry: { type: "string", description: "One question for the person to carry into next year." },
       wager: { type: "string", description: "Your wager about the person's next year, in your own voice: one or two sentences predicting which of their dreams the coming year will reach and which it will not, judged only on this year's form, ending with a short dare to prove you wrong. Playful, not unkind. It is a prediction, not advice. Empty string if there are no dreams." },
@@ -89,7 +90,7 @@ const TOOL = {
 
 // Changes whenever the sample, the voices, the rules or the model change, so a kept reading is never stale.
 const SAMPLE_VERSION = (() => {
-  const text = JSON.stringify([SAMPLE_YEAR.areas, SAMPLE_YEAR.dreams, VOICES, RULES, MODEL, TOOL, "r4"]);
+  const text = JSON.stringify([SAMPLE_YEAR.areas, SAMPLE_YEAR.dreams, VOICES, RULES, MODEL, TOOL, "r5"]);
   let h = 5381;
   for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
   return "v" + h.toString(36);

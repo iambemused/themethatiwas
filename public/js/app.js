@@ -1,9 +1,9 @@
-// All the Me That I Was: 2026 - v 00.12-a
+// All the Me That I Was: 2026 - v 00.12-b
 // The journal: cover, two rails, six pages, the reading. Entries are saved in this browser only.
 import { play, soundOn, setSound } from './sound.js';
 import { SAMPLE_YEAR } from './sample.js';
 
-const VERSION = 'v 00.12-a';
+const VERSION = 'v 00.12-b';
 const CONSENT_KEY = 'themethatiwas-notice';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
@@ -459,7 +459,7 @@ function lifePanel(area) {
   } else if (stop.id === 'year') {
     wrap.append(
       el('h2', { class: 'stop-heading', text: 'The Year: what happened' }),
-      el('p', { class: 'prompt', text: 'What did you ship, read, learn or live through here? A few honest lines will do.' }),
+      el('p', { class: 'prompt', text: 'What did you ship, read, learn or live through here? A few plain lines will do.' }),
       textField('What happened', d.year.text, 'The moments that mattered, in your own words. Write as much as you like.', (v) => { d.year.text = v; }, true));
     wrap.append(promptDrawer(area, wrap.querySelector('textarea')));
   } else {
@@ -591,7 +591,7 @@ async function requestReading(live) {
   const steps = [`${who} opens your journal...`,
     ...LIFE_AREAS.filter((a) => areaHasEntry(a.id)).map((a) => `Reading ${a.name}...`),
     book.dreams.length ? 'Setting your dreams beside the year...' : 'Looking over the whole year...',
-    'Weighing what fed what...', 'Choosing the words...', 'Nearly there. A careful reading takes a moment...'];
+    'Weighing what helped what...', 'Choosing the words...', 'Nearly there. A careful reading takes a moment...'];
   const line = el('p', { text: steps[0] });
   out.replaceChildren(el('div', { class: 'turning', role: 'status' }, el('img', { src: 'assets/key.webp', alt: '', width: 70, height: 74 }), line));
   $('reading-page').classList.add('loading'); // the map steps aside so the turning key is always in view
@@ -659,7 +659,7 @@ function renderReading(r, fresh) {
           el('strong', { text: dream ? dream.text : `Dream ${d.number}` }), el('span', { class: 'finding-text', text: d.evidence }));
       })));
   }
-  const notes = [['Fed', r.fed], ['Starved', r.starved], ['Unspoken', r.unspoken]].filter(([, t]) => t);
+  const notes = [['Grew', r.fed], ['Neglected', r.starved], ['Unspoken', r.unspoken]].filter(([, t]) => t);
   if (notes.length) {
     kids.push(el('h2', { text: 'Across the whole' }),
       el('dl', { class: 'notes' }, notes.flatMap(([k, t]) => [el('dt', { text: k }), el('dd', { text: t })])));
@@ -711,7 +711,7 @@ function openShare() {
     r.dreams.length ? el('h3', { text: 'Dreams' }) : null,
     r.dreams.map((d) => box(data.dreams[d.number - 1]?.text || `Dream ${d.number}`, () => sharePicks.dreams[d.number], (v) => { sharePicks.dreams[d.number] = v; })),
     el('h3', { text: 'And' }),
-    (r.fed || r.starved || r.unspoken) ? box('Across the whole', () => sharePicks.whole, (v) => { sharePicks.whole = v; }, 'What fed what, what was starved, what went unspoken. It may mention any area.') : null,
+    (r.fed || r.starved || r.unspoken) ? box('Across the whole', () => sharePicks.whole, (v) => { sharePicks.whole = v; }, 'What grew, what was neglected, what went unspoken. It may mention any area.') : null,
     r.carry ? box('The question to carry forward', () => sharePicks.carry, (v) => { sharePicks.carry = v; }) : null,
     r.wager ? box(`The wager for ${data.year + 1}`, () => sharePicks.wager, (v) => { sharePicks.wager = v; }) : null].flat().filter(Boolean));
   paintCard(r);
@@ -721,7 +721,7 @@ function openShare() {
 function cardParts(r) {
   const areas = r.areas.filter((a) => sharePicks.areas[a.id]);
   const dreams = r.dreams.filter((d) => sharePicks.dreams[d.number]);
-  const notes = sharePicks.whole ? [['Fed', r.fed], ['Starved', r.starved], ['Unspoken', r.unspoken]].filter(([, t]) => t) : [];
+  const notes = sharePicks.whole ? [['Grew', r.fed], ['Neglected', r.starved], ['Unspoken', r.unspoken]].filter(([, t]) => t) : [];
   return { areas, dreams, notes };
 }
 function paintCard(r) {

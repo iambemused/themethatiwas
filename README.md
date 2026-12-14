@@ -1,10 +1,10 @@
 # All the Me That I Was: 2026
 
-A year in review organised by the selves you lived as, read honestly against the dreams you hold.
+A year in review organised by the selves you lived as, read plainly against the dreams you hold.
 
 An entry for Netlify Unwrapped (December 2026), Track 2, Year in review theme, built on Netlify AI Gateway.
 
 - New app: repository created 11 December 2026.
 - Live at https://themethatiwas.netlify.app
-- Version: v 00.12-a (the year's title, a second opinion, a wager; Spout the over-helpful oil can)
+- Version: v 00.12-b (the year's title, a second opinion, a wager; Spout the over-helpful oil can)
 - Source is public so the judges can read how the AI Gateway is used.
