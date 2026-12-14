@@ -1,4 +1,4 @@
-/* All the Me That I Was: 2026 - v 00.12-d */
+/* All the Me That I Was: 2026 - v 00.13-a */
 :root {
   --leather: #231712;
   --leather-deep: #150d0a;
@@ -334,6 +334,14 @@ textarea:focus, input[type="text"]:focus, select:focus { outline: 3px solid var(
 @keyframes stamp { 0% { transform: scale(1.6) rotate(-3deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
 .lean-in { display: flex; gap: .7rem; align-items: flex-start; margin: .5rem 0 .2rem; padding: .6rem .8rem; border-radius: 12px 12px 12px 4px; background: rgba(78,122,110,.16); border: 1.5px dashed var(--verdigris);
   animation: lean .7s var(--spring); transform-origin: left bottom; }
+.can { display: flex; gap: .7rem; align-items: flex-start; margin: .7rem 0 .2rem; padding: .6rem .8rem; border-radius: 12px 12px 12px 4px; background: rgba(197,155,72,.14); border: 1.5px solid var(--brass); }
+.can-art { flex: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+.can-body { flex: 1; min-width: 0; }
+.can-body p { font-size: .99rem; margin: 0 0 .45rem; }
+.can-body .can-label { font-family: var(--plate); letter-spacing: .05em; font-size: .82rem; color: var(--bronze); margin-bottom: .15rem; }
+.can-body .can-note { font-size: .78rem; font-style: italic; color: var(--ink-soft); margin: .35rem 0 0; }
+.can-body .can-wait { font-style: italic; color: var(--ink-soft); }
+.can-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .lean-in img { width: 44px; height: 44px; flex: none; border-radius: 50%; object-fit: cover; border: 2px solid var(--brass); }
 .lean-in p { font-size: .97rem; }
 .lean-in .lean-label { font-family: var(--plate); letter-spacing: .05em; font-size: .82rem; color: var(--verdigris-deep); margin-bottom: .15rem; }

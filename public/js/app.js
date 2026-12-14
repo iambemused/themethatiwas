@@ -1,9 +1,9 @@
-// All the Me That I Was: 2026 - v 00.12-d
+// All the Me That I Was: 2026 - v 00.13-a
 // The journal: cover, two rails, six pages, the reading. Entries are saved in this browser only.
 import { play, soundOn, setSound } from './sound.js';
 import { SAMPLE_YEAR } from './sample.js';
 
-const VERSION = 'v 00.12-d';
+const VERSION = 'v 00.13-a';
 const CONSENT_KEY = 'themethatiwas-notice';
 const STORE_KEY = 'themethatiwas-2026';
 const MAX_DREAMS = 6;
@@ -623,6 +623,51 @@ async function requestReading(live) {
   }
 }
 
+// Spout's plain version: the same year in everyday words, for anyone the readers' manner loses.
+const plainKept = {}; // this visit only
+const TONE_ASK = { plain: 'Back to plain', harder: 'Push me harder', kinder: 'Go easier on me' };
+const TONE_NAME = { plain: 'Straight from the can', harder: 'Straight from the can, and harder', kinder: 'Straight from the can, and gentler' };
+function plainBox() {
+  const book = data;
+  const art = document.querySelector('#spout .spout-art').cloneNode(true);
+  art.setAttribute('class', 'can-art'); art.setAttribute('width', '46'); art.setAttribute('height', '46');
+  const body = el('div', { class: 'can-body' });
+  const offer = () => body.replaceChildren(
+    el('p', { class: 'can-label', text: 'Spout, the oil can' }),
+    el('p', { text: 'Readers do go on. Want the same thing in plain words?' }),
+    el('div', { class: 'can-actions' }, el('button', { type: 'button', class: 'brass-btn small', onclick: () => ask('plain') }, 'Straight from the can')));
+  const showPlain = (tone, text) => body.replaceChildren(
+    el('p', { class: 'can-label', text: TONE_NAME[tone] }),
+    ...text.split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean).map((t) => el('p', { text: t })),
+    el('div', { class: 'can-actions' }, ...Object.keys(TONE_ASK).filter((t) => t !== tone)
+      .map((t) => el('button', { type: 'button', class: 'brass-btn small quiet', onclick: () => ask(t) }, TONE_ASK[t]))),
+    el('p', { class: 'can-note', text: 'Spout’s plain version, composed by the same AI model from the same words.' }));
+  const ask = async (tone) => {
+    play('squeak');
+    const key = `${sigOf(book)}/${tone}`;
+    if (plainKept[key]) { showPlain(tone, plainKept[key]); return; }
+    body.replaceChildren(el('p', { class: 'can-label', text: 'Spout' }), el('p', { class: 'can-wait', role: 'status', text: 'One moment. Unscrewing the lid…' }));
+    try {
+      const kept = book.sample && sigOf(book) === SAMPLE_SIG;
+      const res = kept ? await fetch(`/api/reading?voice=spout&tone=${tone}`) : await fetch('/api/reading', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ voice: 'spout', tone, areas: book.areas, dreams: book.dreams }),
+      });
+      const got = res.status === 429 ? { ok: false, error: 'I need a minute to cool down. Try me again shortly.' } : await res.json();
+      if (!got.ok || !got.text) throw new Error(got.error || 'I jammed. Try me again.');
+      plainKept[key] = got.text;
+      play('arrive');
+      showPlain(tone, got.text);
+    } catch (err) {
+      play('refuse');
+      body.replaceChildren(el('p', { class: 'can-label', text: 'Spout' }),
+        el('p', { role: 'alert', text: err instanceof TypeError || err instanceof SyntaxError ? 'I could not reach the engine. Check your connection and try me again.' : err.message }),
+        el('div', { class: 'can-actions' }, el('button', { type: 'button', class: 'brass-btn small quiet', onclick: () => ask(tone) }, 'Try again')));
+    }
+  };
+  offer();
+  return el('section', { class: 'can', 'aria-live': 'polite' }, art, body);
+}
 function renderReading(r, fresh) {
   if (fresh) play('arrive');
   spoutReturns();
@@ -639,6 +684,7 @@ function renderReading(r, fresh) {
     kids.push(aside);
     setTimeout(() => { if (aside.isConnected) { aside.hidden = false; if (fresh) play('tick', 5); } }, fresh ? 3200 : 900);
   }
+  if (!r.thin) kids.push(plainBox());
   if (r.areas.length) {
     kids.push(el('h2', { text: 'The year, area by area' }),
       el('ul', { class: 'findings' }, r.areas.map((a) => {

@@ -1,4 +1,4 @@
-// All the Me That I Was: 2026 - v 00.12-d
+// All the Me That I Was: 2026 - v 00.13-a
 // The alignment reading. One model call through Netlify AI Gateway sets the year a
 // person lived beside the dreams they hold, and reports plainly how well they align.
 // Nothing is stored and request bodies are never logged.
@@ -22,9 +22,9 @@ const HORIZONS: Record<string, string> = { next: "next year", five: "within five
 
 const VOICES: Record<string, string> = {
   timekeeper:
-    "You are the Timekeeper: an old horologist. Brisk, exact, dry, unsparing but never unkind. Clipped sentences, often under ten words. You count and you date things: how many, how long, which month. You take the year in the order it happened. No imagery, no flourishes, no warmth you have not earned. Keep the whole reading under 200 words.",
+    "You are the Timekeeper: an old horologist. Brisk, exact, dry, unsparing but never unkind. Clipped sentences, often under ten words. You count and you date things: how many, how long, which month. You take the year in the order it happened. No imagery, no flourishes, no warmth you have not earned. Every sentence must be complete enough to understand on its own. Keep the whole reading under 200 words.",
   cartographer:
-    "You are the Cartographer: an explorer and archivist. Curious, observant, warm but candid. You read the year as ground travelled: the route taken, the detour, the country left unmapped. Use that imagery lightly, once in the headline and once or twice more. You are interested in the surprising turn, and you say what you would want to explore next. Fuller sentences than a clerk would write. Keep the whole reading under 330 words.",
+    "You are the Cartographer: an explorer and archivist. Curious, observant, warm but candid. Write plain, direct sentences that a stranger could follow on first reading. You may use ONE map or travel image in the whole reading, and only where it makes a point clearer; every other sentence is literal. Never call a part of someone's life a road, route, country, territory or ground. You notice the surprising turn in a year, and you say what you would look into next. Fuller sentences than a clerk would write. Keep the whole reading under 330 words.",
 };
 
 const RULES = `You are reading a person's year from their own journal and setting it beside the dreams they hold.
@@ -32,6 +32,7 @@ const RULES = `You are reading a person's year from their own journal and settin
 Rules you must keep:
 - Use only what the person wrote. Never invent events, people, feelings or facts.
 - Quote a few of their own words as evidence, briefly, inside double quotation marks.
+- Plain language comes first, character second. Every sentence must make sense to someone reading it cold: no riddles, no strained figures of speech, no phrase that needs explaining.
 - Be plain-spoken. No flattery and no cheerleading. If the year did not touch a dream, say so plainly.
 - Give no medical, financial, legal or psychological advice, and no diagnosis. Reflect; do not prescribe.
 - Dial settings run from 1 (low ebb) to 5 (full steam). A dial of 0 means it was not set.
@@ -49,8 +50,8 @@ const TOOL = {
     type: "object" as const,
     properties: {
       thin: { type: "boolean", description: "True if there was too little written to support a real reading." },
-      title: { type: "string", description: "A title for this year as if it were a book or a chapter, built from something specific the person wrote. Two to seven words, title case, no quotation marks. Take its image from their own words, not from these instructions, and vary the form: it need not begin with The Year of." },
-      headline: { type: "string", description: "One sentence naming the theme of the year as a whole." },
+      title: { type: "string", description: "A plain title for this year that the person would understand at once. It states the main thing that happened, in their own terms, with a verb where possible: what took over, what began, what was given up. Three to seven words, title case, no quotation marks. Literal, not poetic. If a stranger would have to ask what it means, choose another." },
+      headline: { type: "string", description: "One plain, literal sentence: what the year was mostly spent on, and what that cost or left out." },
       areas: {
         type: "array",
         description: "One entry for each life area the person wrote about. Leave out areas with no entry.",
@@ -88,9 +89,30 @@ const TOOL = {
   },
 };
 
+// Spout's plain version: the same comparison in everyday words, with no character voice.
+const SPOUT = `You are giving a person a plain summary of how the year they wrote about compares with the dreams they listed.
+
+Write the way a sensible friend talks across a kitchen table: short, everyday words and complete sentences. No metaphors, no imagery, no character voice, no jokes, no headings, no lists, no markdown.
+
+Cover three things, in this order, in two or three short paragraphs of 90 to 130 words in total:
+1. What the year mostly went on, and what got less time because of it.
+2. Which of their dreams the year moved towards, and which it moved away from or did not touch. Name each dream in their words.
+3. The one decision that seems most worth making for next year, put as a question.
+
+Rules you must keep:
+- Use only what the person wrote. Never invent events, people, feelings or facts.
+- Give no medical, financial, legal or psychological advice, and no diagnosis.
+- No flattery. Write to the person as "you". Australian spelling.
+- Never use the words honest, honestly, fed, feed, starve or starved.`;
+const TONES: Record<string, string> = {
+  plain: "Even and matter-of-fact.",
+  harder: "More searching. Point directly at the gaps between what they say they want and what they did, and ask two or three pointed questions about them. Firm and respectful, never scornful.",
+  kinder: "Warmer and more supportive. Start with what took real effort or went well, and acknowledge what made the year hard, before naming what slipped. Still truthful: do not pretend a neglected dream moved.",
+};
+
 // Changes whenever the sample, the voices, the rules or the model change, so a kept reading is never stale.
 const SAMPLE_VERSION = (() => {
-  const text = JSON.stringify([SAMPLE_YEAR.areas, SAMPLE_YEAR.dreams, VOICES, RULES, MODEL, TOOL, "r7"]);
+  const text = JSON.stringify([SAMPLE_YEAR.areas, SAMPLE_YEAR.dreams, VOICES, RULES, MODEL, TOOL, SPOUT, TONES, "r8"]);
   let h = 5381;
   for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
   return "v" + h.toString(36);
@@ -206,18 +228,45 @@ async function compose(year: ReturnType<typeof tidy>, reader: string) {
   };
 }
 
+async function composePlain(year: ReturnType<typeof tidy>, tone: string) {
+  const anthropic = new Anthropic(); // credentials injected by Netlify AI Gateway
+  const began = Date.now();
+  const run = (quiet: boolean) =>
+    anthropic.messages.create({
+      ...(quiet ? { thinking: { type: "disabled" as const } } : {}),
+      model: MODEL,
+      max_tokens: quiet ? 700 : 3000,
+      system: `${SPOUT}\n\nTone for this answer: ${TONES[tone]}`,
+      messages: [{ role: "user", content: describe(year) }],
+    });
+  let message;
+  try { message = await run(true); }
+  catch (error) {
+    if (!(error instanceof Anthropic.BadRequestError)) throw error;
+    message = await run(false);
+  }
+  const text = message.content.map((b) => (b.type === "text" ? b.text : "")).join("\n").replace(/[*#_`]/g, "").replace(/\n{3,}/g, "\n\n").trim().slice(0, 1600);
+  if (!text) throw new Error("no plain version returned");
+  console.log(`plain ok: ${tone}, ${message.model}, ${Date.now() - began} ms, ${message.usage?.output_tokens} out`);
+  return { text, meta: { model: message.model, ms: Date.now() - began, out: message.usage?.output_tokens, stop: message.stop_reason } };
+}
+
 export default async (req: Request, context: Context) => {
   let input: any;
   let reader = "timekeeper";
+  let plainTone = ""; // set when Spout's plain version is wanted instead of a reader's
   if (req.method === "GET") {
     // A fixed, invented sample year, so the engine can be checked without typing.
     input = SAMPLE_YEAR;
-    reader = new URL(req.url).searchParams.get("reader") === "cartographer" ? "cartographer" : "timekeeper";
+    const asked = new URL(req.url).searchParams;
+    reader = asked.get("reader") === "cartographer" ? "cartographer" : "timekeeper";
+    if (asked.get("voice") === "spout") plainTone = TONES[asked.get("tone") || ""] ? String(asked.get("tone")) : "plain";
   } else {
     const raw = await req.text();
     if (raw.length > 24000) return Response.json({ ok: false, error: "The journal is too long to read in one sitting." }, { status: 413 });
     try { input = JSON.parse(raw); } catch { return Response.json({ ok: false, error: "The journal arrived garbled." }, { status: 400 }); }
     reader = input?.reader === "cartographer" ? "cartographer" : "timekeeper";
+    if (input?.voice === "spout") plainTone = TONES[input?.tone] ? input.tone : "plain";
   }
 
   const year = tidy(input);
@@ -234,6 +283,26 @@ export default async (req: Request, context: Context) => {
     return Response.json({ ok: false, error: "The engine stalled. Give it a moment and turn the key again." }, { status: 502 });
   };
   const headers = { "cache-control": "no-store" };
+
+  if (plainTone) {
+    const key = `${SAMPLE_VERSION}/spout-${plainTone}`;
+    let store: ReturnType<typeof getStore> | null = null;
+    if (req.method === "GET") {
+      try {
+        store = getStore({ name: "sample-readings", consistency: "strong" });
+        const kept: any = await store.get(key, { type: "json" });
+        if (kept?.text) return Response.json({ ok: true, voice: "spout", tone: plainTone, text: kept.text, meta: kept.meta, kept: true }, { headers });
+      } catch (error) {
+        console.error("sample store unavailable:", error instanceof Error ? error.name : "unknown");
+      }
+    }
+    if (!(await withinBudget("ask"))) return Response.json({ ok: false, error: RESTING }, { status: 503, headers });
+    try {
+      const plain = await composePlain(year, plainTone);
+      if (req.method === "GET") { try { await store?.setJSON(key, plain); } catch { /* it still goes out */ } }
+      return Response.json({ ok: true, voice: "spout", tone: plainTone, ...plain }, { headers });
+    } catch (error) { return failed(error); }
+  }
 
   if (req.method === "GET") {
     // The invented sample year: read once by the model, then kept, so it opens at once for everyone after.
@@ -268,6 +337,6 @@ export const config: Config = {
     action: "rate_limit",
     aggregateBy: ["ip", "domain"],
     windowSize: 180,
-    windowLimit: 4,
+    windowLimit: 10, // a reading from each reader, plus Spout's plain versions
   },
 };
