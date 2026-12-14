@@ -1,4 +1,4 @@
-// All the Me That I Was: 2026 - v 00.13-b
+// All the Me That I Was: 2026 - v 00.13-c
 // The alignment reading. One model call through Netlify AI Gateway sets the year a
 // person lived beside the dreams they hold, and reports plainly how well they align.
 // Nothing is stored and request bodies are never logged.
@@ -94,9 +94,9 @@ const SPOUT = `You are giving a person a plain summary of how the year they wrot
 
 Write the way a sensible friend talks across a kitchen table: short, everyday words and complete sentences. No metaphors, no imagery, no character voice, no jokes, no headings, no lists, no markdown.
 
-Cover three things, in this order, in two or three short paragraphs of 90 to 130 words in total:
+Cover three things, in this order, in three short paragraphs. The whole answer must be under 140 words, whatever the tone: cut detail before you go over.
 1. What the year mostly went on, and what got less time because of it.
-2. Which of their dreams the year moved towards, and which it moved away from or did not touch. Name each dream in their words.
+2. Which of their dreams the year moved towards, and which it moved away from or did not touch. Name each dream in their words, and call them dreams, not by the name of a life area.
 3. The one decision that seems most worth making for next year, put as a question.
 
 Rules you must keep:
@@ -113,13 +113,13 @@ const TONES: Record<string, string> = {
 
 // Changes whenever the sample, the voices, the rules or the model change, so a kept reading is never stale.
 const SAMPLE_VERSION = (() => {
-  const text = JSON.stringify([SAMPLE_YEAR.areas, SAMPLE_YEAR.dreams, VOICES, RULES, MODEL, TOOL, SPOUT, TONES, "r9"]);
+  const text = JSON.stringify([SAMPLE_YEAR.areas, SAMPLE_YEAR.dreams, VOICES, RULES, MODEL, TOOL, SPOUT, TONES, "r10"]);
   let h = 5381;
   for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
   return "v" + h.toString(36);
 })();
 
-const clip = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
+const clip = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\\+(["\u201C\u201D'])/g, "$1").replace(/\s+/g, " ").trim().slice(0, max) : "");
 const dial = (value: unknown) => (Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 5 ? (value as number) : 0);
 
 function tidy(input: any) {
@@ -246,7 +246,7 @@ async function composePlain(year: ReturnType<typeof tidy>, tone: string) {
     if (!(error instanceof Anthropic.BadRequestError)) throw error;
     message = await run(false);
   }
-  const text = message.content.map((b) => (b.type === "text" ? b.text : "")).join("\n").replace(/[*#_`]/g, "").replace(/\n{3,}/g, "\n\n").trim().slice(0, 1600);
+  const text = message.content.map((b) => (b.type === "text" ? b.text : "")).join("\n").replace(/[*#_`]/g, "").replace(/\\+(["'])/g, "$1").replace(/\n{3,}/g, "\n\n").trim().slice(0, 1600);
   if (!text) throw new Error("no plain version returned");
   console.log(`plain ok: ${tone}, ${message.model}, ${Date.now() - began} ms, ${message.usage?.output_tokens} out`);
   return { text, meta: { model: message.model, ms: Date.now() - began, out: message.usage?.output_tokens, stop: message.stop_reason } };
