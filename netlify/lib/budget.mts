@@ -1,4 +1,4 @@
-// All the Me That I Was: 2026 - v 00.12-b
+// All the Me That I Was: 2026 - v 00.12-c
 // A daily ceiling on AI calls across all visitors, so nobody can run the credits dry.
 // It is a guard, not an account: the count is approximate and kept per UTC day in Netlify Blobs.
 import { getStore } from "@netlify/blobs";

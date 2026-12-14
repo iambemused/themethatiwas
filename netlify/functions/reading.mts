@@ -1,4 +1,4 @@
-// All the Me That I Was: 2026 - v 00.12-b
+// All the Me That I Was: 2026 - v 00.12-c
 // The alignment reading. One model call through Netlify AI Gateway sets the year a
 // person lived beside the dreams they hold, and reports plainly how well they align.
 // Nothing is stored and request bodies are never logged.
@@ -90,7 +90,7 @@ const TOOL = {
 
 // Changes whenever the sample, the voices, the rules or the model change, so a kept reading is never stale.
 const SAMPLE_VERSION = (() => {
-  const text = JSON.stringify([SAMPLE_YEAR.areas, SAMPLE_YEAR.dreams, VOICES, RULES, MODEL, TOOL, "r5"]);
+  const text = JSON.stringify([SAMPLE_YEAR.areas, SAMPLE_YEAR.dreams, VOICES, RULES, MODEL, TOOL, "r6"]);
   let h = 5381;
   for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
   return "v" + h.toString(36);
@@ -171,6 +171,14 @@ async function compose(year: ReturnType<typeof tidy>, reader: string) {
   if (!block || message.stop_reason === "max_tokens") {
     message = await ask(FALLBACK_MODEL, true);
     block = message.content.find((b) => b.type === "tool_use");
+  }
+  // House style: a few words are kept out of readings. If one slips in and the person did not write it
+  // themselves, the reading is asked for once more; the second answer stands either way.
+  const UNWANTED = /\b(honest|honestly|honesty|fed|feed|feeds|feeding|starve|starved|starving)\b/i;
+  if (block && block.type === "tool_use" && UNWANTED.test(JSON.stringify(block.input)) && !UNWANTED.test(describe(year))) {
+    const again = await ask(MODEL, false);
+    const second = again.content.find((b) => b.type === "tool_use");
+    if (second && again.stop_reason !== "max_tokens") { message = again; block = second; }
   }
   if (!block || block.type !== "tool_use") throw new Error("no reading returned");
   // timing only; nothing the person wrote is logged
